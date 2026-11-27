@@ -1,3 +1,7 @@
+# 응답 헤더·에러 페이지에 nginx 버전 숨김 (보안점검 정보노출 항목).
+# conf.d 는 http 블록 안에 include 되므로 80·443 서버 모두에 적용된다.
+server_tokens off;
+
 server {
     listen 80;
     server_name ${SERVER_NAME};
