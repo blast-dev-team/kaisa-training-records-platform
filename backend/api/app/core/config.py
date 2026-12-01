@@ -70,6 +70,10 @@ class Settings(BaseSettings):
     # 추가 CORS 오리진 — 쉼표 구분. 비면 FRONTEND_URL 단일 허용
     CORS_ORIGINS: str = ""
 
+    # web 차단 화면(유지보수) 통과 IP — 쉼표 구분. 비면 전원 차단 화면.
+    # 외부 웹 취약점 진단처럼 일반 공개 전 특정 IP 에만 사이트를 열 때 쓴다.
+    ACCESS_GATE_ALLOWED_IPS: str = ""
+
     # 세션 (DB 세션 테이블 + httponly 쿠키 — opaque 랜덤 토큰, 서명키 없음)
     SESSION_COOKIE_NAME: str = "kaisa_session"
     # 관리자 세션 쿠키 — web(개인회원)과 같은 브라우저에서 동시 로그인하려면
@@ -142,6 +146,10 @@ class Settings(BaseSettings):
         if self.CORS_ORIGINS:
             return [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip()]
         return [self.FRONTEND_URL]
+
+    @property
+    def access_gate_allowed_ips(self) -> set[str]:
+        return {ip.strip() for ip in self.ACCESS_GATE_ALLOWED_IPS.split(",") if ip.strip()}
 
 
 settings = Settings()
