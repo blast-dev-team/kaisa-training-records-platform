@@ -1,5 +1,6 @@
 import { Navigate, Outlet } from 'react-router';
 
+import { useNoIndex } from '@/src/shared/lib/seo/use-noindex';
 import { useAuthStore } from '@/src/shared/store/auth-store';
 
 import { Footer } from '@/src/widget/footer';
@@ -7,6 +8,7 @@ import { Header } from '@/src/widget/header';
 
 /** 사이드바 없는 레이아웃 — 교육이력 상세 · 발급완료 */
 export function BareLayout() {
+  useNoIndex();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   // 미인증 직접 접근 차단 — MainLayout 과 같은 가드(발급완료 화면도 인증이 필요하다)
   if (!isAuthenticated) {

@@ -5,6 +5,7 @@ import { useMutation } from "@tanstack/react-query";
 import { postPassLogout } from "@/src/shared/api/post-pass-logout";
 import { postSessionExtend } from "@/src/shared/api/post-session-extend";
 import { formatAuthCountdown, useAuthCountdown } from "@/src/shared/hooks/use-auth-countdown";
+import { useNoIndex } from "@/src/shared/lib/seo/use-noindex";
 import { usePageMeta } from "@/src/shared/lib/seo/use-page-meta";
 import { useAuthStore } from "@/src/shared/store/auth-store";
 import { cn } from "@/src/shared/utils/cn";
@@ -17,6 +18,7 @@ import { Sidebar, SIDEBAR_NAV_ITEMS } from "@/src/widget/sidebar";
 export function MainLayout() {
   const navigate = useNavigate();
   usePageMeta();
+  useNoIndex();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const userName = useAuthStore((state) => state.userName);
   const signIn = useAuthStore((state) => state.signIn);

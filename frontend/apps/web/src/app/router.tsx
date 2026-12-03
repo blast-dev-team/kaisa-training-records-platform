@@ -142,12 +142,18 @@ export const router = createBrowserRouter([
       },
     ],
   },
-  // 디자인 시스템 컴포넌트 갤러리 (테스트 페이지)
-  {
-    path: '/design-system',
-    lazy: lazyPage(async () => {
-      const { DesignSystemPage } = await import('@/src/views/design-system');
-      return { Component: DesignSystemPage };
-    }),
-  },
+  // 디자인 시스템 컴포넌트 갤러리 (테스트 페이지) — 로컬 dev 서버에서만 등록한다.
+  // 운영에 노출되면 웹 취약점 진단에서 정보 누출로 지적된다(2026-12 진단).
+  // VITE_ENV 로 거르지 않는 이유: edu·dev-edu 가 같은 빌드로 서빙돼 staging 판정이 운영에도 걸린다.
+  ...(import.meta.env.DEV
+    ? [
+        {
+          path: '/design-system',
+          lazy: lazyPage(async () => {
+            const { DesignSystemPage } = await import('@/src/views/design-system');
+            return { Component: DesignSystemPage };
+          }),
+        },
+      ]
+    : []),
 ]);
