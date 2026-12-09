@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+from datetime import datetime
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -73,6 +74,9 @@ class Settings(BaseSettings):
     # web 차단 화면(유지보수) 통과 IP — 쉼표 구분. 비면 전원 차단 화면.
     # 외부 웹 취약점 진단처럼 일반 공개 전 특정 IP 에만 사이트를 열 때 쓴다.
     ACCESS_GATE_ALLOWED_IPS: str = ""
+    # 이 시각부터 전원에게 실화면 (ISO8601, 예: 2026-12-10T09:00:00+09:00). 비면 미사용.
+    # 공개 시점을 미리 걸어 두면 정각에 배포·재시작 없이 열린다. 오프셋 없으면 KST 로 본다.
+    ACCESS_GATE_OPEN_AT: datetime | None = None
 
     # 세션 (DB 세션 테이블 + httponly 쿠키 — opaque 랜덤 토큰, 서명키 없음)
     SESSION_COOKIE_NAME: str = "kaisa_session"
