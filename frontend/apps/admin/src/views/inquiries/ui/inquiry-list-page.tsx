@@ -241,7 +241,7 @@ export function InquiryListPage() {
     <PageContainer>
       <PageHead
         title="문의함"
-        subtitle="교육생(회원·비회원)이 남긴 문의에 답변해요"
+        subtitle="감리원(회원·비회원)이 남긴 문의에 답변해요"
         actions={
           <Button disabled={checkedCount === 0} onClick={() => setBulkOpen(true)}>
             {checkedCount > 0 ? `선택 ${checkedCount}건 답변완료` : "선택 답변완료"}

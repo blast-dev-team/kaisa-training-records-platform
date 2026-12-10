@@ -320,7 +320,7 @@ export function TraineeFormDialog({ isOpen, onClose, trainee }: Props) {
               </div>
             )}
             <p className="text-11 text-ink-3">
-              등급 변경은 교육생 목록의 등급변경으로 — 변경 이력이 남아요
+              등급 변경은 감리원 목록의 등급변경으로 — 변경 이력이 남아요
             </p>
           </div>
         )}
