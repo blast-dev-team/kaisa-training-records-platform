@@ -341,7 +341,7 @@ async def create_records_for_session(
     이름을 돌려준다 — 나머지 교육생은 정상 연결(부분 성공).
     """
     if not trainee_ids:
-        raise api_error("VALIDATION_ERROR", message="연결할 교육생을 선택해 주세요")
+        raise api_error("VALIDATION_ERROR", message="연결할 감리원을 선택해 주세요")
     if completion_status not in {"in_progress", "completed", "canceled"}:
         raise api_error("VALIDATION_ERROR", message="올바르지 않은 수료 상태예요")
 
@@ -400,7 +400,7 @@ async def create_records_for_session(
             continue
         trainee = await db.get(Trainee, trainee_id)
         if trainee is None:
-            raise api_error("NOT_FOUND", message="교육생을 찾을 수 없어요")
+            raise api_error("NOT_FOUND", message="감리원을 찾을 수 없어요")
         if trainee.deleted_at is not None:
             # 삭제된 교육생 — 오래된 목록·엑셀 매칭으로 넘어와도 이력을 만들지 않는다
             skipped += 1

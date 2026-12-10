@@ -25,7 +25,7 @@ _ERRORS: dict[str, tuple[int, str]] = {
     "INVITE_INVALID": (403, "초대 코드가 올바르지 않거나 만료됐어요"),
     "ACCOUNT_DISABLED": (403, "비활성화된 계정이에요"),
     "TOO_MANY_ATTEMPTS": (429, "시도가 잦아요. 잠시 후 다시 시도해 주세요"),
-    "TRAINEE_NOT_LINKED": (403, "교육생 정보가 연결되지 않았어요"),
+    "TRAINEE_NOT_LINKED": (403, "감리원 정보가 연결되지 않았어요"),
     # 본인인증·결제
     "IDENTITY_STATE_MISMATCH": (400, "본인인증 요청이 올바르지 않아요"),
     "PAYMENT_AMOUNT_MISMATCH": (409, "결제 금액이 일치하지 않아요"),
@@ -34,7 +34,7 @@ _ERRORS: dict[str, tuple[int, str]] = {
     "IDENTITY_ALREADY_USED": (400, "이미 처리된 인증 요청이에요"),
     "IDENTITY_NOT_VERIFIED": (400, "본인인증이 완료되지 않았어요"),
     "IDENTITY_NO_CI": (502, "본인인증 결과에 CI 가 없어요"),
-    "TRAINEE_ALREADY_LINKED": (409, "이미 다른 계정에 연결된 교육생이에요"),
+    "TRAINEE_ALREADY_LINKED": (409, "이미 다른 계정에 연결된 감리원이에요"),
     # 중복 등록 — 감리원증번호 중복만 차단, 나머지 둘은 확인 후 allow_duplicate 로 강제 가능
     "DUPLICATE_TRAINING_RECORD": (409, "같은 교육내역이 이미 있어요"),
     "EXTERNAL_HOURS_EXCEEDED": (422, "외부교육은 최근 3년 동안 최대 16시간까지 등록할 수 있어요"),

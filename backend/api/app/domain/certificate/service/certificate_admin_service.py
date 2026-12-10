@@ -95,11 +95,11 @@ async def issue_certificates(
     for trainee_id, record_ids in groups:
         trainee = await db.get(Trainee, trainee_id)
         if trainee is None:
-            raise api_error("NOT_FOUND", message="교육생을 찾을 수 없어요")
+            raise api_error("NOT_FOUND", message="감리원을 찾을 수 없어요")
         if trainee.membership_grade_id is None:
             raise api_error(
                 "GRADE_NOT_DETERMINED",
-                message="회원등급이 판별되지 않은 교육생이에요",
+                message="회원등급이 판별되지 않은 감리원이에요",
             )
 
         doc_no = await issuance_service.allocate_doc_no(db)
@@ -111,7 +111,7 @@ async def issue_certificates(
             if record.trainee_id != trainee.id:
                 raise api_error(
                     "VALIDATION_ERROR",
-                    message="선택한 이력이 해당 교육생의 것이 아니에요",
+                    message="선택한 이력이 해당 감리원의 것이 아니에요",
                 )
             # 수강 기간 미기재 이력 — 문서에 기간이 비므로 발급 차단
             if record.started_at is None or record.ended_at is None:

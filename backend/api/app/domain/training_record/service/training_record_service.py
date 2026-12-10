@@ -552,7 +552,7 @@ async def match_preview(db: AsyncSession, content: bytes) -> TraineeMatchPreview
     if columns["name"] is None and columns["cert_no"] is None and columns["trainee_no"] is None:
         raise api_error(
             "VALIDATION_ERROR",
-            message="엑셀 헤더에서 교육생명·감리원증번호·교육생번호 중 하나를 찾지 못했어요",
+            message="엑셀 헤더에서 감리원명·감리원증번호·회원번호 중 하나를 찾지 못했어요",
         )
 
     parsed: list[dict] = []
@@ -625,7 +625,7 @@ async def match_preview(db: AsyncSession, content: bytes) -> TraineeMatchPreview
                     row_number=r["row_number"],
                     name=r["name"],
                     cert_no=r["cert_no"],
-                    reason="동일한 이름·번호의 교육생이 여러 명이에요 — 수동으로 선택해 주세요",
+                    reason="동일한 이름·번호의 감리원이 여러 명이에요 — 수동으로 선택해 주세요",
                 )
             )
             continue
@@ -635,7 +635,7 @@ async def match_preview(db: AsyncSession, content: bytes) -> TraineeMatchPreview
                     row_number=r["row_number"],
                     name=r["name"],
                     cert_no=r["cert_no"],
-                    reason="교육생 목록에서 찾을 수 없어요",
+                    reason="감리원 목록에서 찾을 수 없어요",
                 )
             )
             continue
@@ -645,7 +645,7 @@ async def match_preview(db: AsyncSession, content: bytes) -> TraineeMatchPreview
                     row_number=r["row_number"],
                     name=r["name"],
                     cert_no=r["cert_no"],
-                    reason="엑셀 안에서 중복된 교육생이에요",
+                    reason="엑셀 안에서 중복된 감리원이에요",
                 )
             )
             continue
@@ -825,7 +825,7 @@ async def import_preview(db: AsyncSession, content: bytes) -> TrainingRecordImpo
         raise api_error(
             "VALIDATION_ERROR",
             message=(
-                "엑셀 헤더에서 교육생명·감리원증번호·교육기관명·과목명을 찾지 못했어요 — "
+                "엑셀 헤더에서 감리원명·감리원증번호·교육기관명·과목명을 찾지 못했어요 — "
                 f"인식된 첫 행: {preview if preview else '빈 파일'}"
             ),
         )

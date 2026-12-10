@@ -47,7 +47,7 @@ _FIELD_LABELS: dict[str, str] = {
     "business_registration_no": "사업자등록번호",
     # 이름·텍스트
     "name": "이름",
-    "trainee_name": "교육생 이름",
+    "trainee_name": "감리원 이름",
     "course_name": "과정명",
     "institution_name": "기관명",
     "session_name": "회차명",
@@ -90,8 +90,8 @@ _FIELD_LABELS: dict[str, str] = {
     "privacy_agreed": "개인정보 동의",
     "allow_duplicate": "중복 허용",
     # 참조
-    "trainee_id": "교육생",
-    "trainee_ids": "교육생",
+    "trainee_id": "감리원",
+    "trainee_ids": "감리원",
     "course_id": "교육과정",
     "institution_id": "교육기관",
     "session_id": "일정",

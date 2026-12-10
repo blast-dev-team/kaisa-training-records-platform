@@ -634,7 +634,7 @@ async def confirm_grade_import(
         trainee = by_id.get(item.trainee_id)
         if trainee is None:
             result.failed.append(
-                {"row_number": item.row_number, "error": "교육생을 찾을 수 없어요"}
+                {"row_number": item.row_number, "error": "감리원을 찾을 수 없어요"}
             )
             continue
 
