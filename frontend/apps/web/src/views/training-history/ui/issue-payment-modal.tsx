@@ -6,6 +6,7 @@ import { CaretDownIcon, CaretUpIcon, XIcon } from "@/src/shared/icon";
 import { Button, Checkbox, Toast } from "@/src/shared/ui";
 import { cn } from "@/src/shared/utils/cn";
 
+import { reportDownloaded } from "../../issuance-complete/api/download-certificate-pdf";
 import { getIssuanceBundles } from "../../issuance-complete/api/get-issuance-result";
 import { useAuthStore } from "@/src/shared/store/auth-store";
 import {
@@ -15,10 +16,12 @@ import {
 import { getCertificatePrice } from "../api/get-certificate-price";
 import { getTrainingHistoryDetail, type TrainingHistoryDetail } from "../api/get-training-history-detail";
 import {
+  checkPaymentAfterWindowClosed,
   confirmIssuancePayment,
   IssuanceError,
   PaymentConfirmPendingError,
   postIssuancePayment,
+  readPendingIssuance,
 } from "../api/post-issuance-payment";
 import { postSessionExtend } from "@/src/shared/api/post-session-extend";
 import {
@@ -110,6 +113,8 @@ export function IssuePaymentModal({
   /** 확인서 문서 시트 — 발급 완료 후 PDF 캡처 대상 (화면 밖 렌더) */
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const [isPdfGenerating, setIsPdfGenerating] = useState(false);
+  /** 이 모달에서 방금 내려받았다 — 서버 재조회 전에도 버튼을 바로 잠근다 */
+  const [downloadedNow, setDownloadedNow] = useState(false);
 
   const queryClient = useQueryClient();
 
@@ -201,6 +206,52 @@ export function IssuePaymentModal({
     },
   });
 
+  /**
+   * 결제창을 닫았는데 '결제 중...'이 끝나지 않는 경우 — 결제 SDK 가 창 닫힘을 알려 주지
+   * 않을 때가 있다(간편결제 팝업 등). 창 포커스가 돌아오거나 일정 시간이 지나면
+   * '결제창을 닫으셨나요?' 구제 버튼을 연다. 화면만 풀면 이중 결제가 될 수 있어
+   * 반드시 서버에 실제 결제 여부를 확인한 뒤 풀거나 발급으로 넘긴다.
+   */
+  const [isPayWindowStuck, setIsPayWindowStuck] = useState(false);
+  useEffect(() => {
+    if (!payment.isPending) {
+      setIsPayWindowStuck(false);
+      return;
+    }
+    let focusTimer: number | undefined;
+    const handleFocus = () => {
+      window.clearTimeout(focusTimer);
+      focusTimer = window.setTimeout(() => setIsPayWindowStuck(true), 1500);
+    };
+    window.addEventListener("focus", handleFocus);
+    const fallbackTimer = window.setTimeout(() => setIsPayWindowStuck(true), 15000);
+    return () => {
+      window.removeEventListener("focus", handleFocus);
+      window.clearTimeout(focusTimer);
+      window.clearTimeout(fallbackTimer);
+    };
+  }, [payment.isPending]);
+
+  const closedWindowCheck = useMutation({
+    mutationFn: async () => {
+      const orderNo = readPendingIssuance()?.orderNo ?? null;
+      // 주문 생성 전에 멈췄다면 결제창이 열린 적도 없다
+      const paid = orderNo ? await checkPaymentAfterWindowClosed(orderNo) : false;
+      return { orderNo, paid };
+    },
+    onSuccess: ({ orderNo, paid }) => {
+      payment.reset();
+      if (paid) {
+        handleIssued(orderNo);
+        return;
+      }
+      showToast("결제가 완료되지 않았어요. 다시 결제할 수 있어요");
+    },
+    onError: (error) => {
+      showToast(toUserMessage(error, "결제 확인이 늦어지고 있어요. 잠시 후 다시 확인해 주세요"));
+    },
+  });
+
   const reconfirm = useMutation({
     mutationFn: () => confirmIssuancePayment(pendingOrderNo ?? ""),
     onSuccess: () => handleIssued(pendingOrderNo),
@@ -234,7 +285,7 @@ export function IssuePaymentModal({
    */
   const handleDownloadPdf = async () => {
     const container = sheetRef.current;
-    if (!container) return;
+    if (!container || isDownloadUsed) return;
     setIsPdfGenerating(true);
     try {
       const elements = Array.from(
@@ -248,6 +299,15 @@ export function IssuePaymentModal({
           memberName,
         ),
       );
+      // 결제 1회 = 다운로드 1회 — 저장이 끝난 뒤 서버에 기록해 다시 받지 못하게 한다.
+      // 슈퍼 계정 미리보기는 발급건이 아니라 기록하지 않는다
+      setDownloadedNow(true);
+      if (!previewOnly) {
+        await Promise.all(
+          issuedSheets.map(({ bundle }) => reportDownloaded(bundle.certificateId)),
+        );
+        queryClient.invalidateQueries({ queryKey: ["pending-downloads"] });
+      }
       showToast("다운로드했어요");
     } catch (err) {
       showToast(
@@ -332,6 +392,11 @@ export function IssuePaymentModal({
   /** 발급 대상 확인서 합계 — 외부교육 16시간 상한 반영. 미리보기·신청 내용 요약 표기 */
   const documentHours = documentHoursOf(details ?? []);
   const totalHours = documentHours.total;
+
+  /** 이미 받은 발급건 — 결제 1회당 다운로드 1회라 버튼을 잠근다 */
+  const isDownloadUsed =
+    downloadedNow ||
+    (issuedSheets.length > 0 && issuedSheets.every(({ bundle }) => bundle.downloadedAt));
 
   const pricesLoaded = prices.isSuccess;
   const feeLabel = pricesLoaded ? totalAmount.toLocaleString("ko-KR") : "—";
@@ -565,6 +630,22 @@ export function IssuePaymentModal({
                   </span>
                 </Button>
 
+                {payment.isPending && isPayWindowStuck && (
+                  <div className="flex items-center justify-between gap-3 rounded-lg bg-gray-50 px-4 py-3 mobile:px-3">
+                    <p className="text-13 leading-normal text-gray-700 mobile:text-12">
+                      결제창을 닫으셨나요?
+                    </p>
+                    <button
+                      type="button"
+                      disabled={closedWindowCheck.isPending}
+                      onClick={() => closedWindowCheck.mutate()}
+                      className="shrink-0 cursor-pointer font-sans text-13 font-semibold text-gray-900 underline disabled:cursor-default disabled:text-gray-400 mobile:text-12"
+                    >
+                      {closedWindowCheck.isPending ? "확인 중..." : "결제 상태 확인"}
+                    </button>
+                  </div>
+                )}
+
                 {prices.isError && (
                   <p className="text-12 leading-normal text-red-500" role="alert">
                     가격 정보를 불러오지 못했어요. 모달을 닫고 다시 열어 주세요
@@ -653,16 +734,23 @@ export function IssuePaymentModal({
               </dl>
             )}
 
-            {/* PDF 다운로드 — 발급된 묶음 확인서를 내려받는다 */}
-            <Button
-              color="black"
-              fullWidth
-              disabled={isPdfGenerating || issuedSheets.length === 0}
-              onClick={() => void handleDownloadPdf()}
-              className="mt-auto shrink-0 rounded-lg bg-gray-900 py-4 text-16 font-bold hover:bg-gray-800 mobile:py-3 mobile:text-14"
-            >
-              {isPdfGenerating ? "생성 중..." : "PDF 다운로드"}
-            </Button>
+            {/* PDF 다운로드 — 발급된 묶음 확인서를 내려받는다. 결제 1회당 1회 */}
+            <div className="mt-auto flex shrink-0 flex-col gap-2">
+              <p className="text-center font-sans text-12 leading-normal text-gray-500">
+                {isDownloadUsed
+                  ? "이미 내려받은 확인서예요. 다시 받으려면 새로 발급해 주세요"
+                  : "결제한 확인서는 1회 다운로드할 수 있어요"}
+              </p>
+              <Button
+                color="black"
+                fullWidth
+                disabled={isPdfGenerating || issuedSheets.length === 0 || isDownloadUsed}
+                onClick={() => void handleDownloadPdf()}
+                className="rounded-lg bg-gray-900 py-4 text-16 font-bold hover:bg-gray-800 mobile:py-3 mobile:text-14"
+              >
+                {isPdfGenerating ? "생성 중..." : isDownloadUsed ? "다운로드 완료" : "PDF 다운로드"}
+              </Button>
+            </div>
 
             {/* 화면 밖 렌더 — PDF 캡처 대상. 묶음별 문서 페이지를 모두 담는다 */}
             {issuedSheets.length > 0 && (

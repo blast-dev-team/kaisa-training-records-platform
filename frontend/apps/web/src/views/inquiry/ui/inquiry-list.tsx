@@ -61,7 +61,11 @@ export function InquiryList({ items }: { items: Inquiry[] }) {
                     협회 답변{item.answeredAt ? ` · ${formatDate(item.answeredAt)}` : ""}
                   </p>
                   <p className="text-14 leading-[1.7] whitespace-pre-wrap text-gray-800">
-                    {item.answer ?? "답변을 준비하고 있어요. 조금만 기다려 주세요"}
+                    {item.answer ??
+                      // 어드민 일괄 처리는 답변 없이 상태만 완료로 바꿀 수 있다(전화·메일 응대 건)
+                      (item.status === "answered"
+                        ? "답변이 완료된 문의예요"
+                        : "답변을 준비하고 있어요. 조금만 기다려 주세요")}
                   </p>
                 </div>
               </div>

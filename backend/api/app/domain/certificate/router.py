@@ -1,5 +1,6 @@
 import uuid
 from datetime import date
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -73,6 +74,8 @@ async def list_certificates(
     search: str | None = None,
     date_from: date | None = None,
     date_to: date | None = None,
+    # 다운로드 상태 — pending(결제됐지만 PDF 미수령) | done
+    download: Literal["pending", "done"] | None = None,
     page: int = Query(1, ge=1),
     limit: int = Query(20, ge=1, le=100),
     db: AsyncSession = Depends(get_db),
@@ -85,6 +88,7 @@ async def list_certificates(
         search=search,
         date_from=date_from,
         date_to=date_to,
+        download=download,
         page=page,
         limit=limit,
     )

@@ -23,6 +23,7 @@ async def list_certificates(
     search: str | None = None,
     date_from=None,
     date_to=None,
+    download: str | None = None,
     page: int = 1,
     limit: int = 20,
 ) -> tuple[list[tuple[Certificate, int]], int]:
@@ -33,6 +34,7 @@ async def list_certificates(
         search=search,
         date_from=date_from,
         date_to=date_to,
+        download=download,
         page=page,
         limit=limit,
     )

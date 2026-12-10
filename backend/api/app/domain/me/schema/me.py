@@ -51,6 +51,9 @@ class MyCertificateResponse(BaseModel):
     issued_at: datetime
     expires_at: datetime | None
     status: str
+    # 다운로드 권리 — 결제 1회 = 다운로드 1회. 비어 있으면 아직 받지 않았다(다운로드 대기)
+    downloaded_at: datetime | None = None
+    download_count: int = 0
 
     @classmethod
     def from_orm_with_issue_type(cls, c, issue_type: str) -> "MyCertificateResponse":
@@ -71,6 +74,8 @@ class MyCertificateResponse(BaseModel):
             issued_at=c.issued_at,
             expires_at=c.expires_at,
             status=c.status,
+            downloaded_at=c.downloaded_at,
+            download_count=c.download_count or 0,
         )
 
 

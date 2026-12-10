@@ -1,10 +1,14 @@
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
+import { toast } from "react-toastify";
+import { toUserMessage } from "@/src/shared/lib/friendly-error";
 import { AppTable } from "@/src/shared/ui/app-table";
 import { Button } from "@/src/shared/ui/button";
 import { DateField } from "@/src/shared/ui/date-picker/date-field";
+import { Dialog } from "@/src/shared/ui/dialog";
+import { Textarea } from "@/src/shared/ui/textarea";
 import { FilterBar, FilterRow } from "@/src/shared/ui/filter-bar";
 import { PageContainer } from "@/src/shared/ui/page-container";
 import { PageHead } from "@/src/shared/ui/page-head";
@@ -18,6 +22,7 @@ import {
   INQUIRY_STATUS_LABELS,
   inquiryCategoryLabel,
   inquiryQueries,
+  postInquiryAnswerBulk,
   type InquiryListItem,
 } from "@/src/entities/inquiry";
 import { InquiryDetailDialog } from "./inquiry-detail-dialog";
@@ -40,6 +45,28 @@ export function InquiryListPage() {
 
   const [searchInput, setSearchInput] = useState(q);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  /** 일괄 답변완료 대상 — 체크박스 선택. 페이지를 넘겨도 유지된다 */
+  const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set());
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkAnswer, setBulkAnswer] = useState("");
+
+  const queryClient = useQueryClient();
+  const bulkMutation = useMutation({
+    mutationFn: () => postInquiryAnswerBulk([...checkedIds], bulkAnswer),
+    onSuccess: ({ updated, skipped }) => {
+      toast.success(
+        skipped > 0
+          ? `${updated}건을 답변완료로 처리했어요 (이미 답변완료 ${skipped}건 제외)`
+          : `${updated}건을 답변완료로 처리했어요`,
+      );
+      setCheckedIds(new Set());
+      setBulkOpen(false);
+      setBulkAnswer("");
+      // 목록·상세·사이드바 미해결 뱃지 모두 갱신
+      void queryClient.invalidateQueries({ queryKey: inquiryQueries.all() });
+    },
+    onError: (e: Error) => toast.error(toUserMessage(e)),
+  });
 
   const { data, error: listError, refetch: refetchList } = useQuery(
     inquiryQueries.list({
@@ -64,8 +91,61 @@ export function InquiryListPage() {
     setSearchParams(next, { replace: false });
   };
 
+  const items = data?.items ?? [];
+  const total = data?.total ?? 0;
+  const totalPages = data?.totalPages ?? 1;
+  const allPageChecked = items.length > 0 && items.every((i) => checkedIds.has(i.id));
+  const somePageChecked = items.some((i) => checkedIds.has(i.id));
+  const checkedCount = checkedIds.size;
+
+  const toggleRow = (id: string, checked: boolean) => {
+    setCheckedIds((prev) => {
+      const next = new Set(prev);
+      if (checked) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  };
+  const toggleAllPage = (checked: boolean) => {
+    setCheckedIds((prev) => {
+      const next = new Set(prev);
+      for (const i of items) {
+        if (checked) next.add(i.id);
+        else next.delete(i.id);
+      }
+      return next;
+    });
+  };
+
   const columns = useMemo<ColumnDef<InquiryListItem, unknown>[]>(
     () => [
+      {
+        // 행 클릭은 상세 열기 — 선택은 체크박스로만 한다
+        id: "select",
+        header: () => (
+          <input
+            type="checkbox"
+            className="size-4 accent-[--color-accent] cursor-pointer"
+            checked={allPageChecked}
+            ref={(el) => {
+              if (el) el.indeterminate = !allPageChecked && somePageChecked;
+            }}
+            onChange={(e) => toggleAllPage(e.target.checked)}
+            aria-label="전체 선택"
+          />
+        ),
+        meta: { width: 44 },
+        cell: ({ row }) => (
+          <input
+            type="checkbox"
+            className="size-4 accent-[--color-accent] cursor-pointer"
+            checked={checkedIds.has(row.original.id)}
+            onChange={(e) => toggleRow(row.original.id, e.target.checked)}
+            onClick={(e) => e.stopPropagation()}
+            aria-label={`${row.original.title} 선택`}
+          />
+        ),
+      },
       {
         accessorKey: "createdAt",
         header: "접수일시",
@@ -121,16 +201,21 @@ export function InquiryListPage() {
             : "—",
       },
     ],
-    [],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 토글 함수는 매 렌더 새로 만들어도 동작이 같다
+    [items, checkedIds],
   );
-
-  const items = data?.items ?? [];
-  const total = data?.total ?? 0;
-  const totalPages = data?.totalPages ?? 1;
 
   return (
     <PageContainer>
-      <PageHead title="문의함" subtitle="교육생(회원·비회원)이 남긴 문의에 답변해요" />
+      <PageHead
+        title="문의함"
+        subtitle="교육생(회원·비회원)이 남긴 문의에 답변해요"
+        actions={
+          <Button disabled={checkedCount === 0} onClick={() => setBulkOpen(true)}>
+            {checkedCount > 0 ? `선택 ${checkedCount}건 답변완료` : "선택 답변완료"}
+          </Button>
+        }
+      />
 
       <FilterBar>
         <FilterRow label="검색">
@@ -235,6 +320,34 @@ export function InquiryListPage() {
       />
 
       <InquiryDetailDialog inquiryId={selectedId} onClose={() => setSelectedId(null)} />
+      <Dialog
+        isOpen={bulkOpen}
+        onClose={() => setBulkOpen(false)}
+        title="선택 문의 답변완료"
+        description={`선택한 ${checkedCount.toLocaleString()}건을 답변완료로 바꿔요. 이미 답변완료인 건은 기존 답변을 유지하고 건너뛰어요.`}
+        actions={[
+          { label: "취소", variant: "secondary", onClick: () => setBulkOpen(false) },
+          {
+            label: bulkAnswer.trim() ? "답변 등록 · 완료 처리" : "상태만 완료 처리",
+            variant: "primary",
+            isLoading: bulkMutation.isPending,
+            onClick: () => bulkMutation.mutate(),
+          },
+        ]}
+      >
+        <div className="flex flex-col gap-2">
+          <Textarea
+            rows={5}
+            maxLength={5000}
+            placeholder="공통 답변 (선택) — 비워 두면 답변 없이 상태만 완료로 바꿔요"
+            value={bulkAnswer}
+            onChange={(e) => setBulkAnswer(e.target.value)}
+          />
+          <p className="text-12 text-ink-3">
+            입력하면 선택한 문의 모두에 같은 답변이 등록되고, 회원은 web 문의 내역에서 이 답변을 봐요.
+          </p>
+        </div>
+      </Dialog>
     </PageContainer>
   );
 }

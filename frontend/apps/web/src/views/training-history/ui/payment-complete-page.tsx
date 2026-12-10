@@ -46,9 +46,11 @@ export function PaymentCompletePage() {
   useEffect(() => {
     if (!confirm.isSuccess) return;
     const recordIds = pending?.orderNo === paymentId ? pending.recordIds : undefined;
+    // 결제창이 앱 전환·새 탭으로 열리면 sessionStorage 가 비어 결제 대상을 모른다.
+    // 그때는 교육이력 화면이 서버 기준 '다운로드 대기' 최신 건을 연다
     navigate("/training-history", {
       replace: true,
-      state: recordIds ? { issuedRecordIds: recordIds } : null,
+      state: recordIds ? { issuedRecordIds: recordIds } : { openPendingDownload: true },
     });
   }, [confirm.isSuccess, navigate, paymentId, pending]);
 

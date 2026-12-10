@@ -1,6 +1,6 @@
 import { toUserMessage } from "@/src/shared/lib/friendly-error";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 
 import { useShiftRangeSelect } from "@/src/shared/hooks/use-shift-range-select";
@@ -17,6 +17,7 @@ import {
   type PeriodFilter,
   type TrainingHistoryItem,
 } from "../api/get-training-history-list";
+import { getPendingDownloadBundles } from "../../issuance-complete/api/get-issuance-result";
 import { IssuePaymentModal } from "./issue-payment-modal";
 import { CompletionCertificateModal } from "./completion-certificate-modal";
 import { TrainingHistoryTable } from "./training-history-table";
@@ -97,6 +98,38 @@ export function TrainingHistoryPage() {
   );
   /** 수료증 대상 — 설정 시 무료 발급·미리보기 모달이 열린다 */
   const [certTarget, setCertTarget] = useState<string[] | null>(null);
+
+  /**
+   * 결제는 됐지만 아직 받지 않은 확인서 — 서버 기준(결제 1회 = 다운로드 1회).
+   * 모바일 결제 복귀에서 결제 대상 정보(sessionStorage)가 사라져도, 다음 방문에도
+   * 여기서 다운로드를 이어서 제공한다.
+   */
+  const queryClient = useQueryClient();
+  const pendingDownloads = useQuery({
+    queryKey: ["pending-downloads"],
+    queryFn: getPendingDownloadBundles,
+    enabled: !isSuper,
+  });
+  const pendingList = pendingDownloads.data ?? [];
+
+  /** 결제 복귀 화면이 결제 대상을 못 찾았을 때 — 가장 최근 미수령 발급건을 바로 연다 */
+  const opensLatestPending = Boolean(
+    (location.state as { openPendingDownload?: boolean } | null)?.openPendingDownload,
+  );
+  const didOpenPending = useRef(false);
+  useEffect(() => {
+    if (!opensLatestPending || didOpenPending.current) return;
+    const latest = pendingDownloads.data?.[0];
+    if (!latest) return;
+    didOpenPending.current = true;
+    setIssueTarget(latest.recordIds);
+    setIssueOpensIssued(true);
+  }, [opensLatestPending, pendingDownloads.data]);
+
+  const openPendingDownload = (recordIds: string[]) => {
+    setIssueTarget(recordIds);
+    setIssueOpensIssued(true);
+  };
 
   const from = searchParams.get("from") ?? "";
   const to = searchParams.get("to") ?? "";
@@ -273,6 +306,35 @@ export function TrainingHistoryPage() {
       <h1 className="font-sans text-28 leading-normal font-bold text-gray-900 mobile:text-24">
         교육내역 조회
       </h1>
+
+      {/* 다운로드 대기 — 결제했지만 아직 받지 않은 확인서. 1회 다운로드를 이어서 제공한다 */}
+      {pendingList.length > 0 && (
+        <div className="flex flex-col gap-3 rounded-lg border border-solid border-primary-200 bg-primary-50 p-4 mobile:p-3">
+          <p className="font-sans text-14 leading-normal font-semibold text-gray-900 mobile:text-13">
+            아직 내려받지 않은 확인서가 {pendingList.length}건 있어요
+          </p>
+          <ul className="flex flex-col gap-2">
+            {pendingList.map((bundle) => (
+              <li
+                key={bundle.recordIds.join(",")}
+                className="flex items-center justify-between gap-3"
+              >
+                <p className="min-w-0 truncate font-sans text-13 leading-normal text-gray-700 mobile:text-12">
+                  {bundle.courseName}
+                  {bundle.recordIds.length > 1 && ` 외 ${bundle.recordIds.length - 1}건`}
+                </p>
+                <Button
+                  color="black"
+                  onClick={() => openPendingDownload(bundle.recordIds)}
+                  className="shrink-0 rounded-md px-3 py-1.5 text-13 font-semibold mobile:text-12"
+                >
+                  다운로드
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {/* 필터 행 — 좌: 조회 기간 picker + 기간 칩 / 우: 교육명 검색 + 조회.
           모바일(node 128:2494)은 세로 스택 — 검색 폼은 배너 아래 별도 렌더 */}
@@ -508,6 +570,7 @@ export function TrainingHistoryPage() {
           initialPhase={issueOpensIssued ? "issued" : "preview"}
           onClose={() => {
             setIssueTarget(null);
+            void queryClient.invalidateQueries({ queryKey: ["pending-downloads"] });
             if (issueOpensIssued) {
               setIssueOpensIssued(false);
               // 새로고침 때 다시 열리지 않게 복귀 state 를 지운다
@@ -515,6 +578,7 @@ export function TrainingHistoryPage() {
             }
           }}
           onIssued={() => {
+            void queryClient.invalidateQueries({ queryKey: ["pending-downloads"] });
             // 발급이 끝난 선택을 비운다 — 남겨 두면 같은 건을 실수로 또 결제하기 쉽다
             setSelectedIds([]);
             setSelectedCategory(null);

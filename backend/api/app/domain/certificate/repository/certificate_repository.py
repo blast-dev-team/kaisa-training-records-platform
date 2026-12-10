@@ -97,6 +97,7 @@ async def list_certificates(
     search: str | None = None,
     date_from: date | None = None,
     date_to: date | None = None,
+    download: str | None = None,
     page: int = 1,
     limit: int = 20,
 ) -> tuple[list[tuple[Certificate, int]], int]:
@@ -113,6 +114,15 @@ async def list_certificates(
             stmt = stmt.where(Certificate.trainee_id == trainee_id)
         if status:
             stmt = stmt.where(Certificate.status == status)
+        # 다운로드 상태 — 회원 결제 발급만 대상(어드민 발급은 저장 즉시 PDF 를 받는다)
+        if download in ("pending", "done"):
+            stmt = stmt.where(
+                Certificate.issue_source == "member",
+                Certificate.status == "issued",
+                Certificate.downloaded_at.is_(None)
+                if download == "pending"
+                else Certificate.downloaded_at.is_not(None),
+            )
         # KST 경계 — date 를 그대로 비교하면 UTC 로 해석돼 9시간 어긋난다
         if date_from is not None:
             stmt = stmt.where(Certificate.issued_at >= kst_range_start(date_from))

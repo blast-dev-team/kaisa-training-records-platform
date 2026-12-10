@@ -2,7 +2,7 @@ import uuid
 from datetime import date, timedelta
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -386,18 +386,37 @@ async def mark_certificate_downloaded(
 ) -> None:
     """WEB에서 PDF 저장 시 호출 — 최초 시각 기록 + 횟수 누적.
 
-    다운로드는 브라우저에서 일어나 서버가 강제할 수 없어, 클라 신고를 신뢰한다.
-    실패해도 다운로드 자체는 막지 않는다(fire-and-forget).
+    결제 1회 = 다운로드 1회. WEB 은 downloaded_at 이 비어 있는 발급건에만 다운로드
+    버튼을 연다(어드민은 이 값으로 '다운로드 대기/완료'를 본다).
+    PDF 는 브라우저에서 만들어져 서버가 강제할 수 없어 클라 신고를 신뢰한다.
+
+    묶음 확인서는 한 PDF 이므로 묶음 멤버 전부를 같이 기록한다 — 대표 한 건만
+    찍으면 다른 멤버 기준으로 조회할 때 '대기'로 보인다.
     """
     from app.domain.certificate.model import Certificate
 
     cert = await db.get(Certificate, certificate_id)
     if cert is None or cert.trainee_id != trainee.id:
         return  # 남의 확인서/없는 건 — 조용히 무시
+    group_key = cert.bundle_no or cert.certificate_no
+    members = (
+        (
+            await db.execute(
+                select(Certificate).where(
+                    Certificate.trainee_id == trainee.id,
+                    func.coalesce(Certificate.bundle_no, Certificate.certificate_no)
+                    == group_key,
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
     now = now_kst()
-    if cert.downloaded_at is None:
-        cert.downloaded_at = now
-    cert.download_count = (cert.download_count or 0) + 1
+    for member in members:
+        if member.downloaded_at is None:
+            member.downloaded_at = now
+        member.download_count = (member.download_count or 0) + 1
     await db.commit()
 
 

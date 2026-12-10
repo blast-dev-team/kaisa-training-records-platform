@@ -31,6 +31,7 @@ import { formatWon } from "@/src/shared/utils/format";
 export function CertificateListPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const status = searchParams.get("status") ?? "";
+  const download = searchParams.get("download") ?? "";
   const q = searchParams.get("q") ?? "";
   const from = searchParams.get("from") ?? "";
   const to = searchParams.get("to") ?? "";
@@ -46,6 +47,7 @@ export function CertificateListPage() {
   const { data, error: listError, refetch: refetchList } = useQuery(
     certificateQueries.list({
       status,
+      download: download || undefined,
       search: q || undefined,
       dateFrom: from || undefined,
       dateTo: to || undefined,
@@ -179,6 +181,26 @@ export function CertificateListPage() {
           );
         },
       },
+      {
+        // 결제 1회 = 다운로드 1회 — 회원이 PDF 를 받았는지(문의 대응용). 어드민 발급은 저장 즉시 받는다
+        id: "download",
+        header: "다운로드",
+        meta: { width: 150 },
+        cell: ({ row }) => {
+          const c = row.original;
+          if (c.issueSource !== "member" || c.status !== "issued") return "—";
+          if (!c.downloadedAt) return <Pill tone="warn">다운로드 대기</Pill>;
+          return (
+            <span className="flex flex-col leading-tight">
+              <Pill tone="ok">다운로드 완료</Pill>
+              <span className="mt-1 text-12 text-ink-3">
+                {formatDateTime(c.downloadedAt)}
+                {c.downloadCount > 1 && ` · ${c.downloadCount}회`}
+              </span>
+            </span>
+          );
+        },
+      },
     ],
     [],
   );
@@ -252,6 +274,15 @@ export function CertificateListPage() {
                   {label}
                 </option>
               ))}
+          </Select>
+          <Select
+            className="w-36"
+            value={download}
+            onChange={(e) => updateParams({ download: e.target.value || null })}
+          >
+            <option value="">다운로드 전체</option>
+            <option value="pending">다운로드 대기</option>
+            <option value="done">다운로드 완료</option>
           </Select>
         </FilterRow>
       </FilterBar>

@@ -149,6 +149,29 @@ export async function confirmIssuancePayment(orderNo: string): Promise<void> {
   clearPendingIssuance();
 }
 
+/**
+ * 결제창이 응답 없이 닫혔을 때 — 서버에 실제 결제 여부를 묻는다.
+ * 결제됐으면 확정(발급)까지 끝내고 true, 결제 안 됐으면 false.
+ * 결제창을 닫아도 SDK Promise 가 끝나지 않는 경우(간편결제 팝업 등)의 구제용이다.
+ * 결제 여부를 모른 채 화면만 풀면 이중 결제가 될 수 있어 반드시 서버로 확인한다.
+ */
+export async function checkPaymentAfterWindowClosed(orderNo: string): Promise<boolean> {
+  const response = await fetch(
+    `${API_BASE}/api/payments/${encodeURIComponent(orderNo)}/confirm`,
+    { method: "POST", credentials: "include" },
+  );
+  const body = await response.json().catch(() => ({}));
+  if (response.ok) {
+    clearPendingIssuance();
+    return true;
+  }
+  if (body.code === "PAYMENT_NOT_PAID") {
+    clearPendingIssuance();
+    return false;
+  }
+  throw new PaymentConfirmPendingError(orderNo);
+}
+
 /** 사용자가 결제창을 닫거나 취소한 경우 — 코드 리터럴이 SDK 타입에 없어 문자열로 판별 */
 export function isUserCancelled(code: unknown): boolean {
   const text = String(code ?? "").toUpperCase();
