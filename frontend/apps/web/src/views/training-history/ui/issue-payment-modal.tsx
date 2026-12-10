@@ -335,7 +335,9 @@ export function IssuePaymentModal({
     const observer = new ResizeObserver(update);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [phase]);
+    // isLoading — 미리보기는 상세 로딩이 끝나야 붙는다. phase 만 보면 마운트 시점(로딩 중)에
+    // ref 가 비어 관찰을 못 걸고, 기본 배율 0.987(≈784px)로 남아 모바일에서 화면 밖으로 넘쳤다
+  }, [phase, isLoading]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {

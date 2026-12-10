@@ -111,6 +111,10 @@ export function TrainingHistoryPage() {
     enabled: !isSuper,
   });
   const pendingList = pendingDownloads.data ?? [];
+  /** 이력 id → 그 이력이 속한 미수령 발급건(묶음)의 이력 목록 — 표 행에서 바로 다운로드 */
+  const pendingDownloadByRecord = new Map(
+    pendingList.flatMap((bundle) => bundle.recordIds.map((id) => [id, bundle.recordIds] as const)),
+  );
 
   /** 결제 복귀 화면이 결제 대상을 못 찾았을 때 — 가장 최근 미수령 발급건을 바로 연다 */
   const opensLatestPending = Boolean(
@@ -558,6 +562,8 @@ export function TrainingHistoryPage() {
           isRowCheckable={isRowCheckable}
           onToggleRow={toggleRow}
           onToggleAll={toggleAll}
+          pendingDownloadByRecord={pendingDownloadByRecord}
+          onDownload={openPendingDownload}
         />
       )}
 
