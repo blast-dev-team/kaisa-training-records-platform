@@ -26,6 +26,7 @@ from app.domain.me.schema import (
     MyPaymentHistoryItem,
 )
 from app.domain.trainee.model import Trainee
+from app.domain.trainee.repository import trainee_repository as trainee_repo
 from app.domain.trainee.service import trainee_service
 from app.domain.training_record.model import TrainingRecord
 from app.domain.training_record.schema import TrainingRecordResponse
@@ -138,6 +139,8 @@ async def get_profile(db: AsyncSession, trainee: Trainee) -> MeProfileResponse:
         email=trainee.email,
         phone_masked=mask_phone(phone) if phone else None,
         grade_name=trainee.grade.name if trainee.grade else None,
+        grade_code=trainee.grade.code if trainee.grade else None,
+        grade_expires_at=trainee.grade_expires_at,
         review_status=trainee.review_status,
         last_login_at=trainee.user.last_login_at if trainee.user else None,
     )
@@ -506,11 +509,17 @@ async def get_certificate_price(
             "GRADE_NOT_DETERMINED", message="회원등급 판별이 완료되지 않았어요"
         )
 
+    price_krw = trainee.grade.price_krw if trainee.grade else 0
+    # 정가는 어드민이 정하는 '일반' 등급 단가 — 코드에 3,000원을 박으면 가격 변경 시 화면이 어긋난다
+    general = await trainee_repo.find_grade_by_code(
+        db, trainee_service.GENERAL_GRADE_CODE
+    )
     return CertificatePriceResponse(
         training_record_id=record.id,
         course_name=record.course_name,
         grade_name=trainee.grade.name if trainee.grade else None,
         # 발급 단가 = 등급 가격 — 매 발급마다 결제(무료 재발급 폐지)
-        price_krw=trainee.grade.price_krw if trainee.grade else 0,
+        price_krw=price_krw,
+        base_price_krw=general.price_krw if general else price_krw,
         currency="KRW",
     )

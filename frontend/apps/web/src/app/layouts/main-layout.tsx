@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Navigate, NavLink, Outlet, useNavigate } from "react-router";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 
+import { getProfile } from "@/src/shared/api/get-profile";
 import { postPassLogout } from "@/src/shared/api/post-pass-logout";
 import { postSessionExtend } from "@/src/shared/api/post-session-extend";
 import { formatAuthCountdown, useAuthCountdown } from "@/src/shared/hooks/use-auth-countdown";
@@ -9,6 +10,7 @@ import { useNoIndex } from "@/src/shared/lib/seo/use-noindex";
 import { usePageMeta } from "@/src/shared/lib/seo/use-page-meta";
 import { useAuthStore } from "@/src/shared/store/auth-store";
 import { cn } from "@/src/shared/utils/cn";
+import { getMembershipLabel } from "@/src/shared/utils/membership-label";
 import { AuthReleaseModal } from "@/src/widget/auth-modal";
 import { Footer } from "@/src/widget/footer";
 import { Header } from "@/src/widget/header";
@@ -25,6 +27,16 @@ export function MainLayout() {
   const signOut = useAuthStore((state) => state.signOut);
   const [isReleaseModalOpen, setIsReleaseModalOpen] = useState(false);
   const remainingSeconds = useAuthCountdown();
+  const isSuper = useAuthStore((state) => state.isSuper);
+  const traineeLinked = useAuthStore((state) => state.traineeLinked);
+
+  // 회원등급 표시 — 슈퍼 계정(미리보기)·교육생 미연결은 프로필이 없다
+  const { data: profile } = useQuery({
+    queryKey: ["me", "profile"],
+    queryFn: getProfile,
+    enabled: isAuthenticated && !isSuper && traineeLinked,
+  });
+  const membership = getMembershipLabel(profile);
 
   // 잔여 5분 이하 — 사이드바에 인증 연장 버튼 노출
   const canExtend =
@@ -87,10 +99,18 @@ export function MainLayout() {
           ))}
         </nav>
         <div className="flex w-full items-center justify-between bg-gray-100 px-5 py-2.5">
-          <div className="flex items-center gap-2 whitespace-nowrap">
-            <p className="text-14 font-semibold leading-[1.5] text-gray-800">{userName}</p>
-            {authTimeLabel && (
-              <p className="text-12 leading-[1.4] text-gray-500">{authTimeLabel}</p>
+          <div className="flex flex-col gap-0.5">
+            <div className="flex items-center gap-2 whitespace-nowrap">
+              <p className="text-14 font-semibold leading-[1.5] text-gray-800">{userName}</p>
+              {authTimeLabel && (
+                <p className="text-12 leading-[1.4] text-gray-500">{authTimeLabel}</p>
+              )}
+            </div>
+            {membership && (
+              <p className="text-12 leading-[1.4] text-gray-600">
+                {membership.grade}
+                {membership.expires && ` · ${membership.expires}`}
+              </p>
             )}
           </div>
           <div className="flex items-center gap-3 whitespace-nowrap">
@@ -118,6 +138,7 @@ export function MainLayout() {
         <aside className="w-60 shrink-0 mobile:hidden">
           <Sidebar
             userName={userName}
+            membership={membership}
             authTimeLabel={authTimeLabel}
             showExtendAuth={canExtend}
             onExtendAuth={() => extendMutation.mutate()}

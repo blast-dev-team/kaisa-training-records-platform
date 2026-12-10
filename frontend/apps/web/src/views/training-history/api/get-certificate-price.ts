@@ -13,6 +13,8 @@ export interface CertificatePrice {
   course_name: string;
   grade_name: string | null;
   price_krw: number;
+  /** 할인 전 정가 = '일반' 등급 단가. price_krw 보다 크면 할인 표기 */
+  base_price_krw: number;
   currency: string;
 }
 
