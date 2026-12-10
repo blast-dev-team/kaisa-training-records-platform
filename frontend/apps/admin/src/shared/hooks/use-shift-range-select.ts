@@ -59,11 +59,15 @@ export function useShiftRangeSelect<T>({ items, getKey, canSelect }: Options<T>)
     };
   }, []);
 
-  const pick = useCallback((item: T): T[] => {
+  /**
+   * shiftHint — 호출부가 클릭 이벤트에서 직접 읽은 Shift 상태. 키보드 이벤트 없이 Shift+클릭만
+   * 들어오는 환경(자동화·일부 입력장치)에서도 범위 선택이 되게 한다. 생략하면 키보드 추적만 쓴다
+   */
+  const pick = useCallback((item: T, shiftHint = false): T[] => {
     const { items: list, getKey: keyOf, canSelect: selectable } = latest.current;
     const key = keyOf(item);
     const targets =
-      shiftRef.current && anchorRef.current !== null && anchorRef.current !== key
+      (shiftRef.current || shiftHint) && anchorRef.current !== null && anchorRef.current !== key
         ? rangeBetween(list, keyOf, anchorRef.current, key, selectable)
         : [item];
     anchorRef.current = key;

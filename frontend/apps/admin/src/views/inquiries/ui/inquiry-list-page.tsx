@@ -1,8 +1,12 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import { toast } from "react-toastify";
+import {
+  forwardShiftClickToCheckbox,
+  useShiftRangeSelect,
+} from "@/src/shared/hooks/use-shift-range-select";
 import { toUserMessage } from "@/src/shared/lib/friendly-error";
 import { AppTable } from "@/src/shared/ui/app-table";
 import { Button } from "@/src/shared/ui/button";
@@ -98,11 +102,27 @@ export function InquiryListPage() {
   const somePageChecked = items.some((i) => checkedIds.has(i.id));
   const checkedCount = checkedIds.size;
 
-  const toggleRow = (id: string, checked: boolean) => {
+  const { pick: pickRange } = useShiftRangeSelect({
+    items,
+    getKey: (i: InquiryListItem) => i.id,
+  });
+  /**
+   * 이번 클릭의 Shift 여부 — 체크박스 onChange 에는 shiftKey 가 없어 셀(label) 캡처 단계에서 읽어 둔다.
+   * 여백 클릭을 체크박스로 넘길 때 생기는 두 번째 클릭(Shift 없음)이 덮어쓰지 않게 OR 로 모으고,
+   * 토글이 끝나면 비운다
+   */
+  const shiftClickRef = useRef(false);
+  /** 누른 행(Shift 면 기준 행부터 범위)을 누른 행의 새 상태로 맞춘다 */
+  const toggleRow = (item: InquiryListItem) => {
+    const targets = pickRange(item, shiftClickRef.current);
+    shiftClickRef.current = false;
     setCheckedIds((prev) => {
       const next = new Set(prev);
-      if (checked) next.add(id);
-      else next.delete(id);
+      const on = !prev.has(item.id);
+      for (const target of targets) {
+        if (on) next.add(target.id);
+        else next.delete(target.id);
+      }
       return next;
     });
   };
@@ -135,15 +155,27 @@ export function InquiryListPage() {
           />
         ),
         meta: { width: 44 },
+        // 셀 전체(패딩 포함)를 체크 영역으로 — 체크박스 옆을 눌러도 상세 모달이 열리지 않게.
+        // -mx-4 -my-3 = 표 기본 셀 패딩(px-4 py-3)만큼 넓힌다
         cell: ({ row }) => (
-          <input
-            type="checkbox"
-            className="size-4 accent-[--color-accent] cursor-pointer"
-            checked={checkedIds.has(row.original.id)}
-            onChange={(e) => toggleRow(row.original.id, e.target.checked)}
-            onClick={(e) => e.stopPropagation()}
-            aria-label={`${row.original.title} 선택`}
-          />
+          <label
+            className="-mx-4 -my-3 flex cursor-pointer items-center px-4 py-3"
+            onClickCapture={(e) => {
+              shiftClickRef.current = shiftClickRef.current || e.shiftKey;
+            }}
+            onClick={(e) => {
+              e.stopPropagation();
+              forwardShiftClickToCheckbox(e);
+            }}
+          >
+            <input
+              type="checkbox"
+              className="size-4 accent-[--color-accent] cursor-pointer"
+              checked={checkedIds.has(row.original.id)}
+              onChange={() => toggleRow(row.original)}
+              aria-label={`${row.original.title} 선택`}
+            />
+          </label>
         ),
       },
       {
