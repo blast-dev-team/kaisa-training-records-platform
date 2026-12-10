@@ -14,6 +14,8 @@ from app.domain.inquiry.schema import (
     InquiryAdminDetail,
     InquiryAdminListItem,
     InquiryAnswerRequest,
+    InquiryBulkAnswerRequest,
+    InquiryBulkAnswerResponse,
     InquiryCreatedResponse,
     InquiryResponse,
     MemberInquiryAuthor,
@@ -116,6 +118,19 @@ async def unresolved_count(
     _: AdminUser = Depends(require_admin),
 ):
     return UnresolvedCountResponse(count=await inquiry_service.count_unresolved(db))
+
+
+@admin_router.post("/answer-bulk", response_model=InquiryBulkAnswerResponse)
+async def answer_inquiries_bulk(
+    body: InquiryBulkAnswerRequest,
+    db: AsyncSession = Depends(get_db),
+    actor: AdminUser = Depends(require_admin),
+):
+    """선택 문의 일괄 답변완료 — 답변 대기 건만. 답변을 비우면 상태만 바꾼다."""
+    updated, skipped = await inquiry_service.answer_inquiries_bulk(
+        db, body.inquiry_ids, body.answer, actor
+    )
+    return InquiryBulkAnswerResponse(updated=updated, skipped=skipped)
 
 
 @admin_router.get("/{inquiry_id}", response_model=InquiryAdminDetail)

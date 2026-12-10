@@ -347,3 +347,45 @@ async def answer_inquiry(
     # updated_at 은 DB 가 갱신(onupdate) — 다시 읽어야 비동기 세션에서 lazy load 가 안 난다
     await db.refresh(inquiry)
     return await get_admin_detail(db, inquiry_id)
+
+
+async def answer_inquiries_bulk(
+    db: AsyncSession, inquiry_ids: list[uuid.UUID], answer: str | None, actor: AdminUser
+) -> tuple[int, int]:
+    """선택 문의 일괄 답변완료 — 답변 대기(open) 건만 처리하고 commit 1회.
+
+    answer 가 있으면 그 답변을 등록, 없으면 상태만 answered 로 바꾼다.
+    이미 답변완료인 건은 건너뛴다 — 일괄 처리로 기존 개별 답변을 덮어쓰면 안 된다.
+    """
+    ids = list(dict.fromkeys(inquiry_ids))
+    rows = (
+        (
+            await db.execute(
+                select(Inquiry)
+                .where(Inquiry.id.in_(ids), Inquiry.status == "open")
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    now = now_kst()
+    for inquiry in rows:
+        before = {"status": inquiry.status, "answer": inquiry.answer}
+        if answer is not None:
+            inquiry.answer = answer
+        inquiry.status = "answered"
+        inquiry.answered_by = actor.id
+        inquiry.answered_at = now
+        record_audit(
+            db,
+            actor_admin_id=actor.id,
+            action="inquiry.answered",
+            entity_type="inquiry",
+            entity_id=inquiry.id,
+            before=before,
+            after={"status": "answered", "answer": inquiry.answer, "bulk": True},
+        )
+    await db.commit()
+    return len(rows), len(ids) - len(rows)

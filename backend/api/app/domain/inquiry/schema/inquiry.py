@@ -159,6 +159,25 @@ class InquiryAnswerRequest(BaseModel):
         return v
 
 
+class InquiryBulkAnswerRequest(BaseModel):
+    """선택 문의 일괄 답변완료 — 답변은 선택. 비우면 상태만 바꾼다(전화·메일로 응대한 건 정리용)."""
+
+    inquiry_ids: list[uuid.UUID] = Field(min_length=1, max_length=200)
+    answer: str | None = Field(default=None, max_length=5000)
+
+    @field_validator("answer")
+    @classmethod
+    def _blank_to_none(cls, v: str | None) -> str | None:
+        v = (v or "").strip()
+        return v or None
+
+
+class InquiryBulkAnswerResponse(BaseModel):
+    updated: int
+    # 이미 답변완료였거나 없는 건 — 기존 답변을 덮어쓰지 않는다
+    skipped: int
+
+
 class UnresolvedCountResponse(BaseModel):
     count: int
 
