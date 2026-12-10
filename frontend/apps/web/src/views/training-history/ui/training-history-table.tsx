@@ -13,6 +13,12 @@ export interface TrainingHistoryTableProps {
   onToggleRow: (item: TrainingHistoryItem) => void;
   /** 헤더 체크박스 — 체크 가능한 행 전체 선택·해제 */
   onToggleAll: () => void;
+  /**
+   * 결제했지만 아직 받지 않은 이력 → 그 발급건(묶음)의 이력 id 목록.
+   * 이 행은 '발급 완료' 대신 '다운로드 대기 · 다운로드'를 보여 재결제 없이 받게 한다
+   */
+  pendingDownloadByRecord?: Map<string, string[]>;
+  onDownload?: (recordIds: string[]) => void;
 }
 
 /** 표 헤더·본문 공용 열 폭 — Figma node 25:2458 에 구분 열 추가 */
@@ -58,6 +64,8 @@ export function TrainingHistoryTable({
   isRowCheckable,
   onToggleRow,
   onToggleAll,
+  pendingDownloadByRecord,
+  onDownload,
 }: TrainingHistoryTableProps) {
   const checkableIds = items.filter((item) => isRowCheckable(item)).map((item) => item.id);
   const allSelected =
@@ -136,8 +144,23 @@ export function TrainingHistoryTable({
               >
                 {item.courseName}
               </p>
-              {/* 기발급 표기 — 교육명 아래 보조 표기. 재발급과 무관하게 다시 발급 가능 */}
-              {item.lastIssuedAt !== undefined && (
+              {/* 다운로드 대기 — 결제 1회 = 다운로드 1회. 받지 않은 건은 재결제 없이 여기서 받는다 */}
+              {pendingDownloadByRecord?.has(item.id) ? (
+                <p className="flex items-center gap-2 text-12 leading-normal whitespace-nowrap">
+                  <span className="text-primary-700">다운로드 대기</span>
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onDownload?.(pendingDownloadByRecord.get(item.id) ?? [item.id]);
+                    }}
+                    className="cursor-pointer font-semibold text-gray-900 underline"
+                  >
+                    다운로드
+                  </button>
+                </p>
+              ) : /* 기발급 표기 — 교육명 아래 보조 표기. 재발급과 무관하게 다시 발급 가능 */
+              item.lastIssuedAt !== undefined && (
                 <p className="text-12 leading-normal whitespace-nowrap text-gray-400">
                   발급 완료
                 </p>

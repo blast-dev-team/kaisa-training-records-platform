@@ -126,7 +126,7 @@ export function PaymentHistoryPage() {
                 const r = adjustDateRange({ from, to }, "from", dateYMD);
                 updateParams({ from: r.from || null, to: r.to || null });
               }}
-              className="w-[150px] mobile:w-auto mobile:flex-1"
+              className="w-[150px] mobile:w-auto mobile:min-w-0 mobile:flex-1"
             />
             <p className="font-sans text-14 leading-normal text-gray-700">~</p>
             <DateField
@@ -137,7 +137,7 @@ export function PaymentHistoryPage() {
                 updateParams({ from: r.from || null, to: r.to || null });
               }}
               popoverAlign="right"
-              className="w-[150px] mobile:w-auto mobile:flex-1"
+              className="w-[150px] mobile:w-auto mobile:min-w-0 mobile:flex-1"
             />
           </div>
         </div>

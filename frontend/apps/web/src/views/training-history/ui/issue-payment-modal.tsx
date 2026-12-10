@@ -327,6 +327,13 @@ export function IssuePaymentModal({
   /** 미리보기 축소율 — 모달 폭에 맞춰 A4 시트(794px)를 등비 축소한다 */
   const previewRef = useRef<HTMLDivElement | null>(null);
   const [previewScale, setPreviewScale] = useState(0.987);
+  /**
+   * 모바일 '크게 보기' — 폭 맞춤 미리보기는 A4 를 1/3 로 줄여 글씨를 읽을 수 없다.
+   * 전체화면에서 화면 맞춤 ↔ 원본 크기(794px, 스크롤)로 본다. null 이면 닫힘
+   */
+  const [zoomMode, setZoomMode] = useState<"fit" | "actual" | null>(null);
+  const zoomFitScale =
+    typeof window === "undefined" ? 1 : Math.min(1, (window.innerWidth - 32) / 794);
   useEffect(() => {
     const el = previewRef.current;
     if (!el) return;
@@ -335,7 +342,9 @@ export function IssuePaymentModal({
     const observer = new ResizeObserver(update);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [phase]);
+    // isLoading — 미리보기는 상세 로딩이 끝나야 붙는다. phase 만 보면 마운트 시점(로딩 중)에
+    // ref 가 비어 관찰을 못 걸고, 기본 배율 0.987(≈784px)로 남아 모바일에서 화면 밖으로 넘쳤다
+  }, [phase, isLoading]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -397,6 +406,59 @@ export function IssuePaymentModal({
   const isDownloadUsed =
     downloadedNow ||
     (issuedSheets.length > 0 && issuedSheets.every(({ bundle }) => bundle.downloadedAt));
+
+  /**
+   * 확인서 미리보기 문서 — 배율만 바꿔 모달 본문(폭 맞춤)과 모바일 '크게 보기' 전체화면이 함께 쓴다.
+   * 시트 원본은 A4 794px. 래퍼 폭을 794×배율로 고정해 단일 페이지(aspect-ratio)도 같은 크기가 된다
+   */
+  const renderPreviewDocument = (scale: number) => (
+    <div style={{ width: 794 * scale }}>
+                  {previewPages.length > 1 ? (
+                    <div
+                      className="overflow-hidden mx-auto"
+                      style={{ width: 794 * scale }}
+                    >
+                      <div style={{ zoom: scale }}>
+                        <CertificateDocumentSheet
+                          continuous
+                          rows={sheetRows}
+                          memberName={memberName}
+                          supervisorGrade={headDetail?.supervisorGrade}
+                          supervisorCertNo={headDetail?.supervisorCertNo}
+                          formNo="제31호"
+                          totalHours={totalHours}
+                          externalCapped={documentHours.capped}
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    previewPages.map((page, pageIndex) => (
+                      <div
+                        key={pageIndex}
+                        className="overflow-hidden"
+                        style={{ aspectRatio: "794 / 1123" }}
+                      >
+                        {/* 모달 본문 폭에 맞춘 등비 축소 — 시트 원본은 A4 794px */}
+                        <div
+                          style={{
+                            width: 794,
+                            transform: `scale(${scale})`,
+                            transformOrigin: "top left",
+                          }}
+                        >
+                          <PreviewSheet
+                            page={page}
+                            headDetail={headDetail}
+                            memberName={memberName}
+                            totalHours={totalHours}
+                            externalCapped={documentHours.capped}
+                          />
+                        </div>
+                      </div>
+                    ))
+                  )}
+    </div>
+  );
 
   const pricesLoaded = prices.isSuccess;
   const feeLabel = pricesLoaded ? totalAmount.toLocaleString("ko-KR") : "—";
@@ -503,64 +565,36 @@ export function IssuePaymentModal({
           ) : (
             <>
               {/* 발급될 확인서 미리보기 — 결제 전이라 확인서 번호·발급일은 비어 있다 */}
-              <h2 className="text-18 leading-normal font-bold text-gray-900 mobile:text-16">
-                발급 미리보기
-              </h2>
+              {/* 우측 여백 — 모달 우상단 닫기(X)와 겹치지 않게 */}
+              <div className="flex items-center justify-between gap-2 mobile:pr-9">
+                <h2 className="text-18 leading-normal font-bold text-gray-900 mobile:text-16">
+                  발급 미리보기
+                </h2>
+                {/* 모바일 — 축소본은 글씨를 읽을 수 없어 전체화면으로 크게 본다 */}
+                <button
+                  type="button"
+                  onClick={() => setZoomMode("fit")}
+                  className="hidden shrink-0 cursor-pointer rounded-md border border-solid border-gray-300 bg-white px-2.5 py-1 font-sans text-12 font-semibold text-gray-700 mobile:inline-flex"
+                >
+                  크게 보기
+                </button>
+              </div>
               <DocumentHoursNotice summary={documentHours} />
 
               <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
                 <div
                   ref={previewRef}
-                  className="w-full flex-none pointer-events-none"
+                  // 모바일 — 축소 미리보기를 누르면 크게 보기. 데스크톱은 그대로 읽을 수 있어 동작 없음
+                  onClick={() => {
+                    if (window.matchMedia("(max-width: 800px)").matches) setZoomMode("fit");
+                  }}
+                  className="w-full flex-none [&>*]:pointer-events-none mobile:cursor-zoom-in"
                 >
                   {/* 여러 페이지 — 미리보기에서는 한 문서로 이어 보여준다. 페이지 경계마다
                       생기던 여백 띠(앞 페이지 하단 슬랙+다음 페이지 상단 패딩)를 없애고
                       연속 문서처럼 보이게. 페이지 분할은 내려받는 PDF(밑의 캡처 컨테이너)가 담당.
                       zoom 은 transform 과 달리 레이아웃 높이에 반영돼 다음 요소와 간격이 유지된다 */}
-                  {previewPages.length > 1 ? (
-                    <div
-                      className="overflow-hidden mx-auto"
-                      style={{ width: 794 * previewScale }}
-                    >
-                      <div style={{ zoom: previewScale }}>
-                        <CertificateDocumentSheet
-                          continuous
-                          rows={sheetRows}
-                          memberName={memberName}
-                          supervisorGrade={headDetail?.supervisorGrade}
-                          supervisorCertNo={headDetail?.supervisorCertNo}
-                          formNo="제31호"
-                          totalHours={totalHours}
-                          externalCapped={documentHours.capped}
-                        />
-                      </div>
-                    </div>
-                  ) : (
-                    previewPages.map((page, pageIndex) => (
-                      <div
-                        key={pageIndex}
-                        className="overflow-hidden"
-                        style={{ aspectRatio: "794 / 1123" }}
-                      >
-                        {/* 모달 본문 폭에 맞춘 등비 축소 — 시트 원본은 A4 794px */}
-                        <div
-                          style={{
-                            width: 794,
-                            transform: `scale(${previewScale})`,
-                            transformOrigin: "top left",
-                          }}
-                        >
-                          <PreviewSheet
-                            page={page}
-                            headDetail={headDetail}
-                            memberName={memberName}
-                            totalHours={totalHours}
-                            externalCapped={documentHours.capped}
-                          />
-                        </div>
-                      </div>
-                    ))
-                  )}
+                  {renderPreviewDocument(previewScale)}
                 </div>
               </div>
 
@@ -791,6 +825,43 @@ export function IssuePaymentModal({
           </>
         )}
       </section>
+
+      {/* 모바일 '크게 보기' — 전체화면. 원본 크기는 가로·세로 스크롤로 본다 */}
+      {zoomMode !== null && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="확인서 미리보기 크게 보기"
+          className="fixed inset-0 z-[60] flex flex-col bg-gray-900"
+          onClick={(event) => event.stopPropagation()}
+        >
+          <div className="flex shrink-0 items-center justify-between gap-2 px-4 py-3">
+            <p className="font-sans text-14 font-semibold text-white">확인서 미리보기</p>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setZoomMode(zoomMode === "fit" ? "actual" : "fit")}
+                className="cursor-pointer rounded-md border border-solid border-white/40 px-2.5 py-1 font-sans text-12 font-semibold text-white"
+              >
+                {zoomMode === "fit" ? "원본 크기" : "화면 맞춤"}
+              </button>
+              <button
+                type="button"
+                aria-label="크게 보기 닫기"
+                onClick={() => setZoomMode(null)}
+                className="flex size-8 cursor-pointer items-center justify-center text-white"
+              >
+                <XIcon className="size-5" />
+              </button>
+            </div>
+          </div>
+          <div className="min-h-0 flex-1 overflow-auto overscroll-contain px-4 pb-6">
+            <div className="mx-auto w-fit bg-white [&>*]:pointer-events-none">
+              {renderPreviewDocument(zoomMode === "fit" ? zoomFitScale : 1)}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 다운로드 피드백 */}
       {toast && (
