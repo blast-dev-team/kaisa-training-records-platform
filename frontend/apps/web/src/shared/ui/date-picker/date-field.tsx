@@ -102,7 +102,9 @@ export function DateField({
     >
       <div
         className={cn(
-          "flex w-full cursor-text items-center gap-1 rounded-xl border px-4 py-3 font-sans text-16 leading-normal tracking-[-0.03em] transition-[background-color,border-color]",
+          // 모바일 — 두 칸이 한 줄에 들어가면 입력 영역이 좁아 'YYYY-MM-DD' 가 잘린다.
+          // 글씨는 16px 유지(iOS 는 16px 미만 입력 포커스 시 화면을 확대한다), 좌우 여백만 줄인다
+          "flex w-full cursor-text items-center gap-1 rounded-xl border px-4 py-3 font-sans text-16 leading-normal tracking-[-0.03em] transition-[background-color,border-color] mobile:gap-0.5 mobile:px-2.5",
           open ? "border-primary-400 bg-gray-100" : "border-gray-300 bg-gray-100",
         )}
       >
@@ -124,7 +126,9 @@ export function DateField({
           }}
           onBlur={handleBlur}
           className={cn(
-            "h-full min-w-0 flex-1 bg-transparent focus:outline-none",
+            // 안내 문구만 모바일 14px — 360px 폭에서 'YYYY-MM-DD'(16px≈102px)가 입력 영역을 넘는다.
+            // 입력 글씨는 16px 유지(iOS 확대 기준은 입력 글씨 크기라 안내 문구는 무관)
+            "h-full min-w-0 flex-1 bg-transparent focus:outline-none mobile:placeholder:text-14",
             shown && draft === null ? "text-gray-800" : "text-gray-800 placeholder:text-gray-400",
           )}
         />
