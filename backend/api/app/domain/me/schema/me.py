@@ -15,6 +15,9 @@ class MeProfileResponse(BaseModel):
     email: str | None
     phone_masked: str | None
     grade_name: str | None
+    # 사이드바 등급 표시용 — 연간(annual)이면 만료일을 함께 보여 준다
+    grade_code: str | None = None
+    grade_expires_at: date | None = None
     review_status: str
     last_login_at: datetime | None
 
@@ -121,6 +124,8 @@ class CertificatePriceResponse(BaseModel):
     grade_name: str | None
     # 가격은 항상 등급 단가 — 재발급 무료 규칙 폐지로 issue_type 입력 없음
     price_krw: int
+    # 할인 전 정가 = '일반' 등급 단가. 결제창이 price_krw 보다 크면 취소선으로 함께 보여 준다
+    base_price_krw: int
     currency: str
 
 
