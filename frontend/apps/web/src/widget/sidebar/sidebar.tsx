@@ -1,6 +1,7 @@
 import { NavLink } from "react-router";
 
 import { cn } from "@/src/shared/utils/cn";
+import type { MembershipLabel } from "@/src/shared/utils/membership-label";
 
 /** 인증 후 메인 메뉴 — 사이드바(데스크톱)와 모바일 상단 탭(128:2481)이 공유한다 */
 export const SIDEBAR_NAV_ITEMS = [
@@ -13,6 +14,8 @@ export const SIDEBAR_NAV_ITEMS = [
 export interface SidebarProps {
   /** 인증된 사용자 표시명 */
   userName?: string;
+  /** 회원등급 (연간 회원은 만료일 포함) — 없으면 숨김 */
+  membership?: MembershipLabel | null;
   /** 인증 남은 시간 표시 (예: "인증 유효 09:24") */
   authTimeLabel?: string;
   /** 인증 연장 버튼 표시 여부 — 잔여 5분 이하일 때 true */
@@ -33,6 +36,7 @@ export interface SidebarProps {
  */
 export function Sidebar({
   userName = "홍○○ 님",
+  membership,
   authTimeLabel,
   showExtendAuth = false,
   onExtendAuth,
@@ -66,6 +70,14 @@ export function Sidebar({
       <div className="flex w-full flex-col gap-5 px-5">
         <div className="flex flex-col gap-2 text-14 leading-normal">
           <p className="font-semibold text-gray-800">{userName}</p>
+          {membership && (
+            <p className="text-gray-700">
+              {membership.grade}
+              {membership.expires && (
+                <span className="block text-13 text-gray-500">{membership.expires}</span>
+              )}
+            </p>
+          )}
           {authTimeLabel && <p className="text-gray-600">{authTimeLabel}</p>}
           {showExtendAuth && (
             <button

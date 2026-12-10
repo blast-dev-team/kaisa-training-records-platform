@@ -158,6 +158,12 @@ export function IssuePaymentModal({
     (max, id) => Math.max(max, priceById.get(id) ?? 0),
     0,
   );
+  /** 할인 전 정가('일반' 등급 단가) — 회원 할인이 있으면 취소선으로 함께 보여 준다 */
+  const basePrice = (prices.data ?? []).reduce(
+    (max, price) => Math.max(max, price.base_price_krw ?? 0),
+    0,
+  );
+  const gradeName = prices.data?.[0]?.grade_name ?? null;
 
   /** 발급 확정 — 목록·결제내역을 갱신하고 같은 모달에서 신청 내용으로 전환한다 */
   const handleIssued = (orderId: string | null) => {
@@ -333,6 +339,9 @@ export function IssuePaymentModal({
   const unitFeeLabel = pricesLoaded
     ? (headDetail ? priceById.get(headDetail.id) ?? 0 : 0).toLocaleString("ko-KR")
     : "—";
+  /** 회원 할인 — 정가보다 싸게 결제할 때만 정가·할인액을 표기한다 */
+  const discount = pricesLoaded && basePrice > totalAmount ? basePrice - totalAmount : 0;
+  const baseFeeLabel = basePrice.toLocaleString("ko-KR");
   /** 0원 등급 — 결제창 없이 서버 신청만으로 발급된다 */
   const isFree = totalAmount === 0;
   const canPay =
@@ -500,15 +509,33 @@ export function IssuePaymentModal({
                 {paidIds.length > 0 && (
                   <div className="flex w-full items-start justify-between text-14 leading-normal mobile:text-12">
                     <p className="text-gray-600">
-                      확인서 {paidIds.length}건 ({unitFeeLabel}원)
+                      확인서 {paidIds.length}건 (
+                      {discount > 0 && (
+                        <span className="mr-1 text-gray-400 line-through">{baseFeeLabel}원</span>
+                      )}
+                      {unitFeeLabel}원)
                     </p>
-                    <p className="text-gray-700">{feeLabel}원</p>
+                    <p className="text-gray-700">{discount > 0 ? baseFeeLabel : feeLabel}원</p>
+                  </div>
+                )}
+
+                {discount > 0 && (
+                  <div className="flex w-full items-start justify-between text-14 leading-normal mobile:text-12">
+                    <p className="text-gray-600">{gradeName ? `${gradeName} 회원 할인` : "회원 할인"}</p>
+                    <p className="text-primary-700">-{discount.toLocaleString("ko-KR")}원</p>
                   </div>
                 )}
 
                 <div className="flex w-full items-start justify-between text-16 leading-normal font-bold text-gray-900 mobile:text-14">
                   <p>결제 금액</p>
-                  <p>{feeLabel}원</p>
+                  <p>
+                    {discount > 0 && (
+                      <span className="mr-1.5 font-medium text-gray-400 line-through">
+                        {baseFeeLabel}원
+                      </span>
+                    )}
+                    {feeLabel}원
+                  </p>
                 </div>
 
                 <Checkbox
