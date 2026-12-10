@@ -1,5 +1,5 @@
 import { toUserMessage } from "@/src/shared/lib/friendly-error";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type TouchList } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { CaretDownIcon, CaretUpIcon, XIcon } from "@/src/shared/icon";
@@ -329,11 +329,73 @@ export function IssuePaymentModal({
   const [previewScale, setPreviewScale] = useState(0.987);
   /**
    * 모바일 '크게 보기' — 폭 맞춤 미리보기는 A4 를 1/3 로 줄여 글씨를 읽을 수 없다.
-   * 전체화면에서 화면 맞춤 ↔ 원본 크기(794px, 스크롤)로 본다. null 이면 닫힘
+   * 전체화면에서 배율을 직접 다룬다(null 이면 닫힘).
+   *
+   * 브라우저 핀치 확대(화면 전체 확대)는 고정 레이어 안이라 확대 후 한 손가락 이동이 먹지
+   * 않았다. 그래서 이 레이어는 touch-action 으로 브라우저 확대를 끄고, 두 손가락 거리로
+   * 문서 배율을 바꾼다 — 문서가 커진 만큼 스크롤 영역이 생겨 한 손가락 이동은 일반 스크롤이 된다.
    */
-  const [zoomMode, setZoomMode] = useState<"fit" | "actual" | null>(null);
+  const [zoomScale, setZoomScale] = useState<number | null>(null);
   const zoomFitScale =
     typeof window === "undefined" ? 1 : Math.min(1, (window.innerWidth - 32) / 794);
+  const zoomBoxRef = useRef<HTMLDivElement | null>(null);
+  /** 핀치 시작 상태 — 두 손가락 중점 아래 문서 좌표를 고정해 그 지점을 기준으로 확대한다 */
+  const pinchRef = useRef<{
+    dist: number;
+    scale: number;
+    midX: number;
+    midY: number;
+    docX: number;
+    docY: number;
+  } | null>(null);
+  const pendingScrollRef = useRef<{ left: number; top: number } | null>(null);
+
+  const touchGeometry = (touches: TouchList, box: HTMLElement) => {
+    // 호출부가 두 손가락일 때만 부른다
+    const a = touches[0] as React.Touch;
+    const b = touches[1] as React.Touch;
+    const rect = box.getBoundingClientRect();
+    return {
+      dist: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY),
+      midX: (a.clientX + b.clientX) / 2 - rect.left,
+      midY: (a.clientY + b.clientY) / 2 - rect.top,
+    };
+  };
+  const handleZoomTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+    const box = zoomBoxRef.current;
+    if (event.touches.length !== 2 || zoomScale === null || !box) return;
+    const g = touchGeometry(event.touches, box);
+    pinchRef.current = {
+      ...g,
+      scale: zoomScale,
+      docX: (box.scrollLeft + g.midX) / zoomScale,
+      docY: (box.scrollTop + g.midY) / zoomScale,
+    };
+  };
+  const handleZoomTouchMove = (event: React.TouchEvent<HTMLDivElement>) => {
+    const box = zoomBoxRef.current;
+    const pinch = pinchRef.current;
+    if (event.touches.length !== 2 || !pinch || !box || pinch.dist === 0) return;
+    const g = touchGeometry(event.touches, box);
+    const next = Math.min(3, Math.max(zoomFitScale, (pinch.scale * g.dist) / pinch.dist));
+    pendingScrollRef.current = {
+      left: pinch.docX * next - pinch.midX,
+      top: pinch.docY * next - pinch.midY,
+    };
+    setZoomScale(next);
+  };
+  const handleZoomTouchEnd = (event: React.TouchEvent<HTMLDivElement>) => {
+    if (event.touches.length < 2) pinchRef.current = null;
+  };
+  // 배율이 바뀐 뒤(레이아웃 반영 후) 핀치 중점이 같은 문서 위치에 오도록 스크롤을 맞춘다
+  useLayoutEffect(() => {
+    const box = zoomBoxRef.current;
+    const pending = pendingScrollRef.current;
+    if (!box || !pending) return;
+    box.scrollLeft = pending.left;
+    box.scrollTop = pending.top;
+    pendingScrollRef.current = null;
+  }, [zoomScale]);
   useEffect(() => {
     const el = previewRef.current;
     if (!el) return;
@@ -573,7 +635,7 @@ export function IssuePaymentModal({
                 {/* 모바일 — 축소본은 글씨를 읽을 수 없어 전체화면으로 크게 본다 */}
                 <button
                   type="button"
-                  onClick={() => setZoomMode("fit")}
+                  onClick={() => setZoomScale(zoomFitScale)}
                   className="hidden shrink-0 cursor-pointer rounded-md border border-solid border-gray-300 bg-white px-2.5 py-1 font-sans text-12 font-semibold text-gray-700 mobile:inline-flex"
                 >
                   크게 보기
@@ -586,7 +648,7 @@ export function IssuePaymentModal({
                   ref={previewRef}
                   // 모바일 — 축소 미리보기를 누르면 크게 보기. 데스크톱은 그대로 읽을 수 있어 동작 없음
                   onClick={() => {
-                    if (window.matchMedia("(max-width: 800px)").matches) setZoomMode("fit");
+                    if (window.matchMedia("(max-width: 800px)").matches) setZoomScale(zoomFitScale);
                   }}
                   className="w-full flex-none [&>*]:pointer-events-none mobile:cursor-zoom-in"
                 >
@@ -826,8 +888,8 @@ export function IssuePaymentModal({
         )}
       </section>
 
-      {/* 모바일 '크게 보기' — 전체화면. 원본 크기는 가로·세로 스크롤로 본다 */}
-      {zoomMode !== null && (
+      {/* 모바일 '크게 보기' — 전체화면. 두 손가락 확대, 한 손가락 이동(스크롤) */}
+      {zoomScale !== null && (
         <div
           role="dialog"
           aria-modal="true"
@@ -840,24 +902,33 @@ export function IssuePaymentModal({
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setZoomMode(zoomMode === "fit" ? "actual" : "fit")}
+                onClick={() => setZoomScale(zoomScale < 0.99 ? 1 : zoomFitScale)}
                 className="cursor-pointer rounded-md border border-solid border-white/40 px-2.5 py-1 font-sans text-12 font-semibold text-white"
               >
-                {zoomMode === "fit" ? "원본 크기" : "화면 맞춤"}
+                {zoomScale < 0.99 ? "원본 크기" : "화면 맞춤"}
               </button>
               <button
                 type="button"
                 aria-label="크게 보기 닫기"
-                onClick={() => setZoomMode(null)}
+                onClick={() => setZoomScale(null)}
                 className="flex size-8 cursor-pointer items-center justify-center text-white"
               >
                 <XIcon className="size-5" />
               </button>
             </div>
           </div>
-          <div className="min-h-0 flex-1 overflow-auto overscroll-contain px-4 pb-6">
+          <div
+            ref={zoomBoxRef}
+            onTouchStart={handleZoomTouchStart}
+            onTouchMove={handleZoomTouchMove}
+            onTouchEnd={handleZoomTouchEnd}
+            onTouchCancel={handleZoomTouchEnd}
+            // 브라우저 핀치 확대를 끄고 한 손가락 스크롤만 허용 — 확대는 위 핸들러가 한다
+            style={{ touchAction: "pan-x pan-y" }}
+            className="min-h-0 flex-1 overflow-auto overscroll-contain px-4 pb-6"
+          >
             <div className="mx-auto w-fit bg-white [&>*]:pointer-events-none">
-              {renderPreviewDocument(zoomMode === "fit" ? zoomFitScale : 1)}
+              {renderPreviewDocument(zoomScale)}
             </div>
           </div>
         </div>
