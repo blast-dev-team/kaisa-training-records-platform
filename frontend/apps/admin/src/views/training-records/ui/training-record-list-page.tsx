@@ -454,7 +454,7 @@ export function TrainingRecordListPage() {
       <FilterBar>
         <FilterRow label="감리원">
           <SearchableSelect
-            className="w-64"
+            className="w-100"
             value={traineeId || null}
             onChange={(v) => updateParams({ trainee_id: v })}
             fetchPage={traineeOptionsFetcher}
