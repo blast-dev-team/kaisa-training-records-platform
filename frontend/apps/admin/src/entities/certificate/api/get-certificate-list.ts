@@ -15,6 +15,9 @@ export const getCertificateList = async (
       c =>
         (!query.traineeId || c.traineeId === query.traineeId) &&
         (!query.status || c.status === query.status) &&
+        (!query.download ||
+          (c.issueSource === 'member' &&
+            (query.download === 'pending' ? !c.downloadedAt : !!c.downloadedAt))) &&
         (!query.search ||
           [c.certificateNo, c.issuedName, c.courseName].some(v =>
             v?.toLowerCase().includes(query.search!.toLowerCase()),
@@ -26,6 +29,7 @@ export const getCertificateList = async (
     params: {
       trainee_id: query.traineeId || undefined,
       status: query.status || undefined,
+      download: query.download || undefined,
       search: query.search || undefined,
       date_from: query.dateFrom || undefined,
       date_to: query.dateTo || undefined,
