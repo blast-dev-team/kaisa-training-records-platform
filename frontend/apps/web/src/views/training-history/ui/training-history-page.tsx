@@ -357,7 +357,7 @@ export function TrainingHistoryPage() {
                   const r = adjustDateRange({ from: effFrom, to: effTo }, "from", dateYMD);
                   updateParams({ from: r.from || null, to: r.to || null, period: null });
                 }}
-                className="w-[150px] mobile:w-auto mobile:flex-1"
+                className="w-[150px] mobile:w-auto mobile:min-w-0 mobile:flex-1"
               />
               <p className="font-sans text-14 leading-normal text-gray-700">~</p>
               {/* 종료일 팝오버(335px)가 오른쪽 화면 밖으로 나가지 않게 right 정렬 */}
@@ -369,7 +369,7 @@ export function TrainingHistoryPage() {
                   updateParams({ from: r.from || null, to: r.to || null, period: null });
                 }}
                 popoverAlign="right"
-                className="w-[150px] mobile:w-auto mobile:flex-1"
+                className="w-[150px] mobile:w-auto mobile:min-w-0 mobile:flex-1"
               />
             </div>
           </div>
