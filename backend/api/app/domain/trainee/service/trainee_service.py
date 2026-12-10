@@ -92,7 +92,7 @@ def _derive_supervisor_grade(
 async def get_trainee(db: AsyncSession, trainee_id: uuid.UUID) -> Trainee:
     trainee = await repo.find_by_id(db, trainee_id)
     if trainee is None:
-        raise api_error("NOT_FOUND", message="교육생을 찾을 수 없어요")
+        raise api_error("NOT_FOUND", message="감리원을 찾을 수 없어요")
     return trainee
 
 
@@ -1045,7 +1045,7 @@ async def _ensure_grade_unassigned(db: AsyncSession, grade: MembershipGrade) -> 
         raise api_error(
             "GRADE_HAS_ACTIVE_TRAINEES",
             status_code=409,
-            message="이 등급이 배정된 교육생이 있어요. 등급을 먼저 변경해 주세요",
+            message="이 등급이 배정된 감리원이 있어요. 등급을 먼저 변경해 주세요",
         )
 
 

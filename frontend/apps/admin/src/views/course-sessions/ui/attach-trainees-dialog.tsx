@@ -491,7 +491,10 @@ export function AttachTraineesDialog({ isOpen, onClose, session }: Props) {
                   </p>
                   <div className="max-h-40 overflow-y-auto rounded-md border border-warn-soft bg-warn-soft/40">
                     {merged.unmatched.map((u) => {
-                      const canDirectAdd = u.reason === "교육생 목록에서 찾을 수 없어요";
+                      // 서버 문구와 글자 비교 — 용어 변경(교육생→감리원) 전후 배포 순서와 무관하게 둘 다 인식
+                      const canDirectAdd =
+                        u.reason === "감리원 목록에서 찾을 수 없어요" ||
+                        u.reason === "교육생 목록에서 찾을 수 없어요";
                       const added = addedRows.has(u.key);
                       return (
                         <div key={u.key} className="px-2.5 py-1.5">

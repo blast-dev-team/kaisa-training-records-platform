@@ -68,7 +68,7 @@ const PAID_GRADE_NAMES = new Set(["평생", "연간"]);
 const sameKey = (v: string) => v.replace(/\s+/g, "");
 type MatchingFilter = "all" | "matched" | "unmatched";
 
-/** 미매칭 행 — 교육생 직접 추가용 폼 값 */
+/** 미매칭 행 — 감리원 직접 추가용 폼 값 */
 interface AddTraineeForm {
   name: string;
   birthDate: string;
@@ -229,7 +229,7 @@ export function TrainingRecordImportDialog({ isOpen, onClose }: Props) {
     }
   };
 
-  // 미매칭 행 → 교육생 직접 추가 (이름·생년월일·증번호·전화)
+  // 미매칭 행 → 감리원 직접 추가 (이름·생년월일·증번호·전화)
   const dupConfirm = useDuplicateConfirm();
   const createTraineeMutation = useMutation({
     mutationFn: (vars: { key: string; form: AddTraineeForm }) =>
@@ -563,7 +563,7 @@ export function TrainingRecordImportDialog({ isOpen, onClose }: Props) {
                             setSearchingKey(null);
                           }}
                         >
-                          <UserPlus className="size-3.5" /> 교육생 직접 추가
+                          <UserPlus className="size-3.5" /> 감리원 직접 추가
                         </Button>
                         <Button
                           variant="ghost"
@@ -686,7 +686,7 @@ export function TrainingRecordImportDialog({ isOpen, onClose }: Props) {
             </div>
           </div>
           <p className="text-12 text-ink-3">
-            감리원이 매칭된 행만 등록돼요 — 미매칭 행은 '교육생 직접 추가'로 감리원을 등록한 뒤
+            감리원이 매칭된 행만 등록돼요 — 미매칭 행은 '감리원 직접 추가'로 감리원을 등록한 뒤
             포함할 수 있어요.
             {duplicateCount > 0 &&
               ` 같은 감리원·과정명·시작일 내역이 이미 있는 ${duplicateCount}행은 등록에서 빠져요.`}

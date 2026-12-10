@@ -148,7 +148,7 @@ export function TrainingRecordFormDialog({ isOpen, onClose, record, presetTraine
         }),
       ),
     onSuccess: (created) => {
-      toast.success(`교육생을 등록했어요 — ${created.name}`);
+      toast.success(`감리원을 등록했어요 — ${created.name}`);
       setTrainees((prev) => [...prev, created]);
       setTraineeSearch("");
       setCreatingTrainee(false);
@@ -538,7 +538,7 @@ export function TrainingRecordFormDialog({ isOpen, onClose, record, presetTraine
                             onClick={() => setCreatingTrainee(true)}
                             disabled={!traineeSearch.trim()}
                           >
-                            '{traineeSearch.trim()}' 신규 교육생으로 등록
+                            '{traineeSearch.trim()}' 신규 감리원으로 등록
                           </Button>
                         )}
                       </div>

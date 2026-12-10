@@ -92,7 +92,7 @@ async def _create_demo_trainee(
 ) -> Trainee:
     """본인인증 완료 계정에 데모 교육생 자동 생성 — 등급은 데모 등급을 단다."""
     grade = await _ensure_demo_grade(db)
-    demo_name = decrypt_field(user.name_encrypted) or name or "교육생"
+    demo_name = decrypt_field(user.name_encrypted) or name or "감리원"
     name_encrypted, name_hash_value = name_columns(demo_name)
     trainee = Trainee(
         user_id=user.id,
@@ -596,7 +596,7 @@ async def approve_review(
     if (trainee_id is None) == (new_trainee is None):
         raise api_error(
             "VALIDATION_ERROR",
-            message="연결할 기존 교육생 또는 신규 교육생 정보 중 하나가 필요해요",
+            message="연결할 기존 감리원 또는 신규 감리원 정보 중 하나가 필요해요",
         )
     # 이 회원이 그사이(재인증 자동매칭 등) 이미 다른 교육생에 연결됐으면 막는다 —
     # 예전에는 trainees.user_id 유니크 위반으로 500 이 났다
@@ -605,7 +605,7 @@ async def approve_review(
         raise api_error(
             "TRAINEE_ALREADY_LINKED",
             status_code=409,
-            message="이 회원은 이미 다른 교육생과 연결돼 있어요. 목록을 새로고침해 주세요",
+            message="이 회원은 이미 다른 감리원과 연결돼 있어요. 목록을 새로고침해 주세요",
         )
     if determined_grade_id is not None and new_trainee is None:
         exists = (
@@ -623,10 +623,10 @@ async def approve_review(
         # 검색·대조로 매칭 실패 — 모달에서 입력한 정보로 새 교육생을 만들어 바로 연결
         name = new_trainee.name.strip()
         if not name:
-            raise api_error("VALIDATION_ERROR", message="교육생 성명을 입력해 주세요")
+            raise api_error("VALIDATION_ERROR", message="감리원 성명을 입력해 주세요")
         if determined_grade_id is None:
             raise api_error(
-                "VALIDATION_ERROR", message="신규 교육생은 확정 등급이 필요해요"
+                "VALIDATION_ERROR", message="신규 감리원은 확정 등급이 필요해요"
             )
         grade = (
             await db.execute(
@@ -666,7 +666,7 @@ async def approve_review(
             raise api_error(
                 "TRAINEE_ALREADY_LINKED",
                 status_code=409,
-                message="이미 다른 계정에 연결된 교육생이에요",
+                message="이미 다른 계정에 연결된 감리원이에요",
             )
         trainee.user_id = review.user_id
         # 전화번호가 없는 교육생 — 본인인증 결과의 번호를 채운다 (암호문 그대로 복사)

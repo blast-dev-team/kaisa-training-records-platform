@@ -463,7 +463,7 @@ export function GradeImportDialog({ isOpen, onClose }: Props) {
                 <Label className="text-11 text-ink-3">생년월일</Label>
                 <Label className="text-11 text-ink-3">감리원증번호</Label>
                 <Label className="text-11 text-ink-3">적용 등급</Label>
-                <Label className="text-11 text-ink-3">매칭 교육생</Label>
+                <Label className="text-11 text-ink-3">매칭 감리원</Label>
                 <Label className="text-11 text-ink-3">연락처</Label>
                 <Label className="text-11 text-ink-3">판정</Label>
               </div>

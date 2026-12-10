@@ -132,7 +132,7 @@ function InquiryDetailBody({ detail, onClose }: { detail: InquiryDetail; onClose
             id="inquiry-answer"
             rows={7}
             maxLength={ANSWER_MAX}
-            placeholder="교육생에게 보여질 답변을 입력해 주세요"
+            placeholder="감리원에게 보여질 답변을 입력해 주세요"
             value={answer}
             onChange={(e) => setAnswer(e.target.value)}
           />
