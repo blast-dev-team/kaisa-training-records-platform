@@ -43,12 +43,18 @@ export interface IssuanceBundle {
   validityLabel: string;
   /** 묶음에 포함된 교육이력 id — 발급 완료 화면의 이력 순서 계산용 */
   recordIds: string[];
+  /**
+   * 최초 다운로드 시각 — null 이면 아직 받지 않았다(다운로드 대기).
+   * 결제 1회 = 다운로드 1회 — 값이 있으면 다운로드 버튼을 막는다.
+   */
+  downloadedAt: string | null;
 }
 
 /** 백엔드 MyCertificateResponse — snake_case 그대로 */
 interface MyCertificateDto {
   id: string;
   training_record_id: string;
+  course_name: string;
   certificate_no: string;
   bundle_no: string | null;
   doc_no: string | null;
@@ -56,6 +62,8 @@ interface MyCertificateDto {
   issued_at: string;
   expires_at: string | null;
   status: string;
+  downloaded_at: string | null;
+  download_count: number;
 }
 
 const API_BASE = import.meta.env.VITE_API_URL ?? "";
@@ -170,7 +178,46 @@ export async function getIssuanceBundles(
         ? `${formatDate(head.expires_at)}까지`
         : "유효기간 제한 없음",
       recordIds: group.map((cert) => cert.training_record_id),
+      downloadedAt: downloadedAtOf(group),
     });
   }
   return bundles;
+}
+
+/** 묶음의 다운로드 시각 — 멤버 중 하나라도 기록돼 있으면 받은 것으로 본다 */
+function downloadedAtOf(group: MyCertificateDto[]): string | null {
+  return group.find((cert) => cert.downloaded_at)?.downloaded_at ?? null;
+}
+
+/**
+ * 결제는 됐지만 아직 PDF 를 받지 않은 묶음 — 최신 발급순.
+ *
+ * 모바일 결제 복귀에서 결제 대상 정보(sessionStorage)가 사라져도, 다음 방문에도
+ * 서버 기준으로 다운로드 1회를 이어서 제공하기 위한 목록이다.
+ */
+export async function getPendingDownloadBundles(): Promise<
+  { recordIds: string[]; issuedAt: string; courseName: string }[]
+> {
+  const certificates = await fetchMyCertificates();
+  const groups = new Map<string, MyCertificateDto[]>();
+  for (const certificate of certificates) {
+    if (certificate.status !== "issued") continue;
+    const key = certificate.bundle_no ?? certificate.certificate_no;
+    groups.set(key, [...(groups.get(key) ?? []), certificate]);
+  }
+  return [...groups.values()]
+    .filter((group) => downloadedAtOf(group) === null)
+    .map((group) => {
+      const sorted = [...group].sort(
+        (a, b) => new Date(a.issued_at).getTime() - new Date(b.issued_at).getTime(),
+      );
+      // 그룹은 최소 1건으로만 만들어진다
+      const head = sorted[0] as MyCertificateDto;
+      return {
+        recordIds: sorted.map((cert) => cert.training_record_id),
+        issuedAt: head.issued_at,
+        courseName: head.course_name,
+      };
+    })
+    .sort((a, b) => new Date(b.issuedAt).getTime() - new Date(a.issuedAt).getTime());
 }

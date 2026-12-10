@@ -6,6 +6,7 @@ import { CaretDownIcon, CaretUpIcon, XIcon } from "@/src/shared/icon";
 import { Button, Checkbox, Toast } from "@/src/shared/ui";
 import { cn } from "@/src/shared/utils/cn";
 
+import { reportDownloaded } from "../../issuance-complete/api/download-certificate-pdf";
 import { getIssuanceBundles } from "../../issuance-complete/api/get-issuance-result";
 import { useAuthStore } from "@/src/shared/store/auth-store";
 import {
@@ -110,6 +111,8 @@ export function IssuePaymentModal({
   /** 확인서 문서 시트 — 발급 완료 후 PDF 캡처 대상 (화면 밖 렌더) */
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const [isPdfGenerating, setIsPdfGenerating] = useState(false);
+  /** 이 모달에서 방금 내려받았다 — 서버 재조회 전에도 버튼을 바로 잠근다 */
+  const [downloadedNow, setDownloadedNow] = useState(false);
 
   const queryClient = useQueryClient();
 
@@ -234,7 +237,7 @@ export function IssuePaymentModal({
    */
   const handleDownloadPdf = async () => {
     const container = sheetRef.current;
-    if (!container) return;
+    if (!container || isDownloadUsed) return;
     setIsPdfGenerating(true);
     try {
       const elements = Array.from(
@@ -248,6 +251,15 @@ export function IssuePaymentModal({
           memberName,
         ),
       );
+      // 결제 1회 = 다운로드 1회 — 저장이 끝난 뒤 서버에 기록해 다시 받지 못하게 한다.
+      // 슈퍼 계정 미리보기는 발급건이 아니라 기록하지 않는다
+      setDownloadedNow(true);
+      if (!previewOnly) {
+        await Promise.all(
+          issuedSheets.map(({ bundle }) => reportDownloaded(bundle.certificateId)),
+        );
+        queryClient.invalidateQueries({ queryKey: ["pending-downloads"] });
+      }
       showToast("다운로드했어요");
     } catch (err) {
       showToast(
@@ -332,6 +344,11 @@ export function IssuePaymentModal({
   /** 발급 대상 확인서 합계 — 외부교육 16시간 상한 반영. 미리보기·신청 내용 요약 표기 */
   const documentHours = documentHoursOf(details ?? []);
   const totalHours = documentHours.total;
+
+  /** 이미 받은 발급건 — 결제 1회당 다운로드 1회라 버튼을 잠근다 */
+  const isDownloadUsed =
+    downloadedNow ||
+    (issuedSheets.length > 0 && issuedSheets.every(({ bundle }) => bundle.downloadedAt));
 
   const pricesLoaded = prices.isSuccess;
   const feeLabel = pricesLoaded ? totalAmount.toLocaleString("ko-KR") : "—";
@@ -653,16 +670,23 @@ export function IssuePaymentModal({
               </dl>
             )}
 
-            {/* PDF 다운로드 — 발급된 묶음 확인서를 내려받는다 */}
-            <Button
-              color="black"
-              fullWidth
-              disabled={isPdfGenerating || issuedSheets.length === 0}
-              onClick={() => void handleDownloadPdf()}
-              className="mt-auto shrink-0 rounded-lg bg-gray-900 py-4 text-16 font-bold hover:bg-gray-800 mobile:py-3 mobile:text-14"
-            >
-              {isPdfGenerating ? "생성 중..." : "PDF 다운로드"}
-            </Button>
+            {/* PDF 다운로드 — 발급된 묶음 확인서를 내려받는다. 결제 1회당 1회 */}
+            <div className="mt-auto flex shrink-0 flex-col gap-2">
+              <p className="text-center font-sans text-12 leading-normal text-gray-500">
+                {isDownloadUsed
+                  ? "이미 내려받은 확인서예요. 다시 받으려면 새로 발급해 주세요"
+                  : "결제한 확인서는 1회 다운로드할 수 있어요"}
+              </p>
+              <Button
+                color="black"
+                fullWidth
+                disabled={isPdfGenerating || issuedSheets.length === 0 || isDownloadUsed}
+                onClick={() => void handleDownloadPdf()}
+                className="rounded-lg bg-gray-900 py-4 text-16 font-bold hover:bg-gray-800 mobile:py-3 mobile:text-14"
+              >
+                {isPdfGenerating ? "생성 중..." : isDownloadUsed ? "다운로드 완료" : "PDF 다운로드"}
+              </Button>
+            </div>
 
             {/* 화면 밖 렌더 — PDF 캡처 대상. 묶음별 문서 페이지를 모두 담는다 */}
             {issuedSheets.length > 0 && (
