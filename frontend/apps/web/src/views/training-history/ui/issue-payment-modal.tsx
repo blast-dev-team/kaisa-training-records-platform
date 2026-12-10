@@ -16,10 +16,12 @@ import {
 import { getCertificatePrice } from "../api/get-certificate-price";
 import { getTrainingHistoryDetail, type TrainingHistoryDetail } from "../api/get-training-history-detail";
 import {
+  checkPaymentAfterWindowClosed,
   confirmIssuancePayment,
   IssuanceError,
   PaymentConfirmPendingError,
   postIssuancePayment,
+  readPendingIssuance,
 } from "../api/post-issuance-payment";
 import { postSessionExtend } from "@/src/shared/api/post-session-extend";
 import {
@@ -201,6 +203,52 @@ export function IssuePaymentModal({
         queryClient.invalidateQueries({ queryKey: ["training-history", "list"] });
         queryClient.invalidateQueries({ queryKey: ["payment-history"] });
       }
+    },
+  });
+
+  /**
+   * 결제창을 닫았는데 '결제 중...'이 끝나지 않는 경우 — 결제 SDK 가 창 닫힘을 알려 주지
+   * 않을 때가 있다(간편결제 팝업 등). 창 포커스가 돌아오거나 일정 시간이 지나면
+   * '결제창을 닫으셨나요?' 구제 버튼을 연다. 화면만 풀면 이중 결제가 될 수 있어
+   * 반드시 서버에 실제 결제 여부를 확인한 뒤 풀거나 발급으로 넘긴다.
+   */
+  const [isPayWindowStuck, setIsPayWindowStuck] = useState(false);
+  useEffect(() => {
+    if (!payment.isPending) {
+      setIsPayWindowStuck(false);
+      return;
+    }
+    let focusTimer: number | undefined;
+    const handleFocus = () => {
+      window.clearTimeout(focusTimer);
+      focusTimer = window.setTimeout(() => setIsPayWindowStuck(true), 1500);
+    };
+    window.addEventListener("focus", handleFocus);
+    const fallbackTimer = window.setTimeout(() => setIsPayWindowStuck(true), 15000);
+    return () => {
+      window.removeEventListener("focus", handleFocus);
+      window.clearTimeout(focusTimer);
+      window.clearTimeout(fallbackTimer);
+    };
+  }, [payment.isPending]);
+
+  const closedWindowCheck = useMutation({
+    mutationFn: async () => {
+      const orderNo = readPendingIssuance()?.orderNo ?? null;
+      // 주문 생성 전에 멈췄다면 결제창이 열린 적도 없다
+      const paid = orderNo ? await checkPaymentAfterWindowClosed(orderNo) : false;
+      return { orderNo, paid };
+    },
+    onSuccess: ({ orderNo, paid }) => {
+      payment.reset();
+      if (paid) {
+        handleIssued(orderNo);
+        return;
+      }
+      showToast("결제가 완료되지 않았어요. 다시 결제할 수 있어요");
+    },
+    onError: (error) => {
+      showToast(toUserMessage(error, "결제 확인이 늦어지고 있어요. 잠시 후 다시 확인해 주세요"));
     },
   });
 
@@ -581,6 +629,22 @@ export function IssuePaymentModal({
                     </span>
                   </span>
                 </Button>
+
+                {payment.isPending && isPayWindowStuck && (
+                  <div className="flex items-center justify-between gap-3 rounded-lg bg-gray-50 px-4 py-3 mobile:px-3">
+                    <p className="text-13 leading-normal text-gray-700 mobile:text-12">
+                      결제창을 닫으셨나요?
+                    </p>
+                    <button
+                      type="button"
+                      disabled={closedWindowCheck.isPending}
+                      onClick={() => closedWindowCheck.mutate()}
+                      className="shrink-0 cursor-pointer font-sans text-13 font-semibold text-gray-900 underline disabled:cursor-default disabled:text-gray-400 mobile:text-12"
+                    >
+                      {closedWindowCheck.isPending ? "확인 중..." : "결제 상태 확인"}
+                    </button>
+                  </div>
+                )}
 
                 {prices.isError && (
                   <p className="text-12 leading-normal text-red-500" role="alert">
